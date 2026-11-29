@@ -262,6 +262,46 @@
   .toast span { flex:1 1 auto; overflow-wrap:anywhere; }
   .toast button { background:none; border:0; color:#8fd3e6; font-weight:700; cursor:pointer; padding:6px 4px; min-height:36px; }
   .toast.bad { background:#6e2a14; }
+  /* Today's read */
+  .read { margin:14px 0 4px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+  .read > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:10px 14px; min-height:46px; }
+  .read > summary::-webkit-details-marker { display:none; }
+  .read > summary::before { content:"▸"; color:var(--faint); font-size:13px; transition:transform .15s; }
+  .read[open] > summary::before { transform:rotate(90deg); }
+  .read h2 { font-size:17px; font-weight:700; }
+  .read .asof { margin-left:auto; font-size:12.5px; color:var(--faint); white-space:nowrap; }
+  .read .rbody { padding:0 14px 14px; }
+  .read .rhl { font-size:16.5px; font-weight:600; line-height:1.35; margin:0 0 6px; }
+  .read p { font-size:14.5px; margin:6px 0; max-width:62ch; }
+  .read p.mute, .read .mute { color:var(--dim); }
+  .read p.small { font-size:12.5px; color:var(--faint); }
+  .read h3 { font-size:14px; font-weight:700; margin:16px 0 4px; }
+  .read ul.rlist { padding-left:18px; margin:4px 0; font-size:14px; }
+  .read ul.rlist li { margin:3px 0; }
+  .read ul.rlist.warn { color:var(--warn); }
+  .read .seg { margin:8px 0 2px; max-width:100%; flex-wrap:wrap; }
+  .read .seg button { min-height:44px; }
+  .read .rnote { font-size:12.5px; color:var(--faint); margin:4px 0 8px; }
+  .read .rrows { display:flex; flex-direction:column; gap:6px; }
+  .read .rrow { display:block; width:100%; text-align:left; background:var(--surface2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; min-height:44px; -webkit-tap-highlight-color:transparent; }
+  .read .rrow:hover, .read .rrow:focus-visible { border-color:var(--teal); }
+  .read .rrow .l1 { display:flex; align-items:baseline; gap:8px; }
+  .read .rrow .tk { font-size:16px; font-weight:700; }
+  .read .rrow .dir { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--dim); }
+  .read .rrow .l2 { display:block; font-size:13px; color:var(--dim); margin-top:3px; overflow-wrap:anywhere; }
+  .read ol.rsteps { list-style:none; padding:0; margin:6px 0 0; display:flex; flex-direction:column; gap:6px; }
+  .read .rstep { display:flex; gap:10px; align-items:flex-start; padding:9px 10px; border-radius:10px; border:1px solid transparent; }
+  .read .rstep .mk { flex:0 0 auto; width:24px; height:24px; border-radius:50%; border:2px solid var(--line2); display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:700; color:var(--dim); margin-top:1px; }
+  .read .rstep.done .mk { background:var(--gain-dim); border-color:var(--gain); color:var(--gain); }
+  .read .rstep.done b { color:var(--faint); font-weight:500; text-decoration:line-through; }
+  .read .rstep.next { background:var(--teal-dim); border-color:var(--teal); }
+  .read .rstep.next .mk { border-color:var(--teal); color:var(--teal); }
+  .read .rstep .rt { flex:1 1 auto; min-width:0; }
+  .read .rstep .rt p { margin:2px 0 6px; font-size:13.5px; }
+  .read .rstep .nx { color:var(--teal); font-weight:600; }
+  .read .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .read .rfoot { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-top:14px; }
+  .read .rfoot p { flex:1 1 260px; margin:0; }
 </style>
 </head>
 <body>
@@ -293,6 +333,7 @@
     </div>
 
     <section id="panel-setups" role="tabpanel" aria-labelledby="tab-setups">
+      <div id="readCard"></div>
       <div class="stats" id="setupStats"></div>
       <div class="search"><input type="search" id="setupQ" placeholder="Filter by ticker" aria-label="Filter setups by ticker" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
       <div id="setupList"></div>
@@ -448,7 +489,7 @@ async function api(action, body = {}, timeout = 45000, url = FN) {
     throw new ApiError(e && e.name === "AbortError" ? "That took too long. Try again." : "Couldn't reach the server. Check your connection and try again.", 0);
   } finally { clearTimeout(timer); }
   let data = null; try { data = await res.json(); } catch (e) {}
-  if (res.status === 401) { keyRejected(); throw new ApiError("That key didn't work.", 401); }
+  if (res.status === 401) { if (url !== INSIGHTS) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional read never signs you out
   if (!res.ok || !data || data.error) throw new ApiError((data && data.error) || `Something went wrong (${res.status}).`, res.status, data);
   return data;
 }
@@ -539,8 +580,89 @@ async function loadBoard() {
   catch (e) { if (e.status === 401) return; S.boardErr = e.message; }
   finally { S.boardLoading = false; }
   renderSetups(); renderTabCounts();
-  loadExtras(); loadEtf();
+  loadExtras(); loadEtf(); loadRead();
 }
+
+// ── Today's read. The short lists, the step plan and "what changed" are worked out on the server, in plain code, from the same board this
+//    page shows. A short written read is added by AI and checked there so it can't pick a setup, predict a price or quote one. It only
+//    sorts and explains: the choice is always Dave's. If any of it fails, the setups below work exactly as before.
+const INSIGHTS = FN.replace(/rsotc-act$/, "insights");
+const R = { d: null, err: "", readErr: "", loading: false, writing: false, seq: 0, rule: "closest", open: true, refocus: false };
+const timeShort = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+async function loadRead(force) {
+  const seq = ++R.seq; R.err = ""; R.readErr = "";
+  if (!R.d) R.loading = true;
+  renderRead();
+  try {
+    let d = null;
+    if (!force) { d = await api("act", {}, 40000, INSIGHTS); if (seq !== R.seq) return; R.d = d; R.loading = false; renderRead(); }
+    if (force || !d.read) {
+      R.writing = true; renderRead();
+      try { const d2 = await api("act", force ? { narrate: true, refresh: true } : { narrate: true }, 100000, INSIGHTS); if (seq !== R.seq) return; R.d = d2; }
+      catch (e) { if (seq !== R.seq) return; if (!R.d) throw e; R.readErr = e.message; }
+    }
+  } catch (e) { if (seq !== R.seq) return; R.err = e.message; }
+  if (seq === R.seq) { R.loading = false; R.writing = false; renderRead(); }
+}
+function readRow(r) {
+  const away = r.away_pct == null ? "" : r.entry_side === "at" || r.away_pct === 0 ? " (at the price)" : ` (${r.away_pct}% ${r.entry_side === "above" ? "above" : "below"} the price)`;
+  return h("button", { type: "button", class: "rrow", data: { id: r.id } },
+    h("span", { class: "l1" }, h("span", { class: "tk" }, r.ticker), h("span", { class: "dir" }, r.direction)),
+    h("span", { class: "l2 num" }, `Price ${px(r.price)} · entry ${px(r.entry)}${away}`),
+    h("span", { class: "l2 num" }, `Stop ${px(r.stop)}${r.target != null ? ` · ${r.target_label} ${px(r.target)}` : ""} · stop is ${r.risk_pct}% from entry${r.rr != null ? ` · reward ${r.rr}× the risk` : ""}`));
+}
+function renderRead() {
+  const host = $("#readCard"); if (!host) return; clear(host);
+  const d = R.d;
+  if (!d && !R.loading && !R.err) return;
+  const box = h("details", { class: "read", id: "readBox", open: R.open ? true : null },
+    h("summary", null, h("h2", null, "Today's read"), d ? h("span", { class: "asof" }, "as of " + timeShort(d.at)) : null));
+  const body = h("div", { class: "rbody" }); box.append(body); host.append(box);
+  if (!d) {
+    if (R.loading) body.append(h("div", { class: "loading" }, "Reading Randy's setups…", h("i")));
+    else body.append(h("div", { class: "errbox" }, h("span", null, R.err), h("button", { type: "button", class: "btn sm", onclick: () => loadRead() }, "Try again")));
+    return;
+  }
+  const rd = d.read;
+  if (rd) body.append(...[h("p", { class: "rhl" }, rd.headline), rd.read ? h("p", null, rd.read) : null, rd.unstick ? h("p", { class: "mute" }, rd.unstick) : null,
+    rd.watch && rd.watch.length ? h("ul", { class: "rlist" }, rd.watch.map((w) => h("li", null, w))) : null].filter(Boolean));
+  else if (R.writing) body.append(h("p", { class: "mute", id: "readWriting" }, "Writing a short read…"));
+  else if (R.readErr) body.append(h("p", { class: "mute", id: "readMissing" }, "The written read isn't available right now. The lists and steps below are."));
+  if (d.changes && d.changes.length) body.append(h("h3", null, `What changed since ${dayShort(d.since)}`), h("ul", { class: "rlist" }, d.changes.map((c) => h("li", null, c.text))));
+  else if (d.changes && d.since) body.append(h("p", { class: "mute small" }, `Nothing has changed since ${dayShort(d.since)}.`));
+
+  body.append(h("h3", null, "Cut the list down"));
+  const rules = d.rules || [], cur = rules.find((x) => x.key === R.rule) || rules[0];
+  if (!d.ready_total || !cur) body.append(h("p", { class: "mute" }, "Nothing can be ordered exactly as Randy gave it right now."));
+  else {
+    const list = (d.lists && d.lists[cur.key]) || [];
+    body.append(h("p", { class: "mute" }, `${plural(d.ready_total, "setup")} can be ordered as Randy gave ${d.ready_total === 1 ? "it" : "them"}. Choose one way to read ${d.ready_total === 1 ? "it" : "them"}, then go down the list. This only sorts. You decide.`),
+      h("div", { class: "seg", role: "group", "aria-label": "How to sort the setups" }, rules.map((x) => h("button", { type: "button", "aria-pressed": String(x.key === cur.key), onclick: () => { R.rule = x.key; R.refocus = true; renderRead(); } }, x.label))),
+      h("p", { class: "rnote" }, cur.note), h("div", { class: "rrows", id: "readRows" }, list.map(readRow)));
+    const left = (d.warns || []).filter((w) => w.ticker && (w.kind === "past_stop" || w.kind === "past_target")).length;
+    body.append(h("p", { class: "mute small" }, `Showing ${list.length} of ${d.ready_total}.${left ? ` ${plural(left, "setup")} left out because the price is already past Randy's stop or first target (see Heads up).` : ""} Tap one to open it.`));
+  }
+  const c = d.counts || {}, more = [c.estimate && `${c.estimate} with no stop from Randy (Act can estimate one)`, c.etf && `${c.etf} as an ETF`, c.needs && `${c.needs} that need levels from you`, c.blocked && `${c.blocked} that can't be placed in this account`].filter(Boolean);
+  if (more.length) body.append(h("p", { class: "mute small" }, "Also in the list below: " + more.join("; ") + "."));
+
+  const next = (d.steps || []).find((s) => !s.done);
+  body.append(h("h3", null, "Your next steps"), h("ol", { class: "rsteps" }, (d.steps || []).map((s, i) => h("li", { class: "rstep" + (s.done ? " done" : s === next ? " next" : ""), data: { step: s.id } },
+    h("span", { class: "mk", "aria-hidden": "true" }, s.done ? "✓" : String(i + 1)),
+    h("div", { class: "rt" }, h("b", null, s.title, s.done ? h("span", { class: "vh" }, " (done)") : s === next ? h("span", { class: "nx" }, " · next") : null),
+      s.done ? null : h("p", { class: "mute" }, s.detail),
+      !s.done && s.tab ? h("button", { type: "button", class: "btn sm", onclick: () => setTab(s.tab) }, s.tab === "account" ? "Open My account" : "Open My plans") : null)))));
+  if (d.warns && d.warns.length) body.append(h("h3", null, "Heads up"), h("ul", { class: "rlist warn" }, d.warns.map((w) => h("li", null, w.text))));
+  body.append(h("div", { class: "rfoot" },
+    h("p", { class: "small" }, "The numbers come from Randy's levels and the latest prices, worked out by the server. The short read is written by AI and checked so it can't pick a trade or predict a price. You choose. This isn't investment advice."),
+    h("button", { type: "button", class: "btn link", id: "readAgain", onclick: () => loadRead(true), disabled: R.loading || R.writing }, R.writing ? "Writing…" : "Write the read again")));
+  if (R.refocus) { R.refocus = false; const b = $("#readCard .seg [aria-pressed=true]"); if (b) b.focus(); }
+}
+$("#readCard").addEventListener("click", (e) => {
+  const c = e.target.closest(".rrow"); if (!c) return;
+  const s = S.board && S.board.setups.find((x) => x.id === c.dataset.id);
+  if (s) openSetup(s, null); else toast("The setups are still loading. Try again in a moment.");
+});
+$("#readCard").addEventListener("toggle", (e) => { if (e.target.id === "readBox") R.open = e.target.open; }, true);
 
 // ── Price lines + the date Randy first called each setup. Comes from a small read-only function that runs the SAME SQL the hourly
 //    "RSOTC setup alerts" use, so this page and the alerts always agree. If it fails, the cards just show without it.

@@ -197,6 +197,32 @@
   .toast span { flex:1 1 auto; overflow-wrap:anywhere; }
   .toast button { background:none; border:0; color:#8fd3e6; font-weight:700; cursor:pointer; padding:6px 4px; min-height:34px; }
   .toast.bad { background:#6e2a14; }
+  /* Briefing */
+  .brief { margin:2px 0 12px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+  .brief > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:10px 14px; min-height:46px; }
+  .brief > summary::-webkit-details-marker { display:none; }
+  .brief > summary::before { content:"▸"; color:var(--faint); font-size:13px; transition:transform .15s; }
+  .brief[open] > summary::before { transform:rotate(90deg); }
+  .brief h2 { font-size:17px; font-weight:700; }
+  .brief .asof { margin-left:auto; font-size:12.5px; color:var(--faint); text-align:right; }
+  .brief .bbody { padding:0 14px 14px; }
+  .brief .blead { font-size:16px; font-weight:600; line-height:1.35; margin:0 0 8px; }
+  .brief p { font-size:14.5px; margin:8px 0; max-width:64ch; }
+  .brief p.small { font-size:12.5px; color:var(--faint); }
+  .brief h3 { font-size:14px; font-weight:700; margin:16px 0 4px; }
+  .brief ul.bpoints { padding-left:18px; margin:4px 0; font-size:14px; }
+  .brief ul.bpoints li { margin:4px 0; }
+  .brief ol.bpicks { list-style:none; padding:0; margin:6px 0 0; display:flex; flex-direction:column; gap:8px; counter-reset:pick; }
+  .brief .bpick { counter-increment:pick; background:var(--surface2); border:1px solid var(--line); border-radius:10px; padding:10px 12px 10px 40px; position:relative; }
+  .brief .bpick::before { content:counter(pick); position:absolute; left:10px; top:11px; width:22px; height:22px; border-radius:50%; background:var(--teal-dim); color:var(--teal); font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .brief .bpick .bt { font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+  .brief .bpick .bw { font-size:13.5px; color:var(--dim); margin:3px 0 4px; }
+  .brief .bpick .bl { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; }
+  .brief .bpick .bl a, .brief .bpick .bl button { font-size:13px; min-height:36px; display:inline-flex; align-items:center; }
+  .brief .bfoot { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-top:14px; }
+  .brief .bfoot p { flex:1 1 260px; margin:0; }
+  .brief .errbox, .brief .loading { margin:4px 0 0; }
+  .brief .btn.link { min-height:40px; }
 </style>
 </head>
 <body>
@@ -230,6 +256,7 @@
 
     <!-- DISCOVER -->
     <section id="panel-discover" role="tabpanel" aria-labelledby="tab-discover">
+      <div id="briefCard"></div>
       <div class="controls">
         <div class="seg" role="group" aria-label="Kind of post">
           <button type="button" data-kind="both" aria-pressed="true">Both</button>
@@ -384,16 +411,16 @@ function resolveKey() {
 
 // ── Talking to the function
 class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
-async function api(action, body = {}, timeout = 45000) {
+async function api(action, body = {}, timeout = 45000, url = FN) {
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeout);
   let res;
   try {
-    res = await fetch(`${FN}?key=${encodeURIComponent(KEY)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }), signal: ctl.signal });
+    res = await fetch(`${url}?key=${encodeURIComponent(KEY)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }), signal: ctl.signal });
   } catch (e) {
     throw new ApiError(e && e.name === "AbortError" ? "That took too long. Try again." : "Couldn't reach the server. Check your connection and try again.", 0);
   } finally { clearTimeout(timer); }
   let data = null; try { data = await res.json(); } catch (e) {}
-  if (res.status === 401) { keyRejected(); throw new ApiError("That key didn't work.", 401); }
+  if (res.status === 401) { if (url !== INSIGHTS) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional briefing never signs you out
   if (!res.ok || !data || data.error) throw new ApiError((data && data.error) || `Something went wrong (${res.status}).`, res.status);
   return data;
 }
@@ -515,7 +542,7 @@ async function loadDiscover(fresh) {
     if (!D.seenSet) { D.seenSet = true; D.prevSeen = d.meta.prev_visit ? Date.parse(d.meta.prev_visit) || null : null; }      // "New" means newer than your last visit, kept for the whole page visit
     if (D.topic && !D.cands.some((c) => (c.topics || []).includes(D.topic))) D.topic = "";
   } catch (e) { if (token !== D.token) return; if (e.status !== 401) D.error = e.message; }
-  D.loading = false; renderDisc();
+  D.loading = false; renderDisc(); briefCheck();
 }
 const isNew = (c) => !!S.disc.prevSeen && Date.parse(c.posted_at) > S.disc.prevSeen;
 function discView() {
@@ -843,7 +870,7 @@ function syncControls() {
 document.querySelector("#panel-discover .controls").addEventListener("click", (e) => {
   const k = e.target.closest("[data-kind]"), s = e.target.closest("[data-sort]");
   if (k && k.dataset.kind !== P.kinds) { P.kinds = k.dataset.kind; savePrefs(); syncControls(); loadDiscover(); }
-  if (s && s.dataset.sort !== P.sort) { P.sort = s.dataset.sort; savePrefs(); syncControls(); sortCands(); S.disc.shown = 30; renderDisc(); }
+  if (s && s.dataset.sort !== P.sort) { P.sort = s.dataset.sort; savePrefs(); syncControls(); sortCands(); S.disc.shown = 30; renderDisc(); briefCheck(); }
 });
 $("#days").addEventListener("change", () => { P.win = $("#days").value; savePrefs(); loadDiscover(); });
 const intOr = (v, d, lo, hi) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
@@ -905,6 +932,80 @@ document.addEventListener("click", (e) => {
     case "s-remove": return void (gem() && savedRemove(gem()));
   }
 });
+
+// ── Briefing. The top posts on the list you are looking at, read together by AI: what they add up to, a few points worth knowing, and
+//    which ones to open first. It reads titles and the first part of each post, so it can be wrong. Nothing here changes your list, hearts
+//    or what you've passed on. If it fails, the list below works exactly as before.
+const INSIGHTS = FN.replace(/hn-gems$/, "insights");
+const BRIEF_MAX = 24;
+const B = { d: null, key: "", loading: false, err: "", seq: 0, asked: false, stale: false, open: true };
+const mk = (tag, attrs, ...kids) => {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else if (v === true) el.setAttribute(k, ""); else el.setAttribute(k, String(v)); }
+  for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; el.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  return el;
+};
+const briefList = () => S.disc.cands.filter((c) => !c.state).slice(0, BRIEF_MAX);
+const briefKey = (l) => l.map((c) => c.hn_id).join(",");
+const briefPayload = (c) => ({ hn_id: c.hn_id, kind: c.kind, title: c.title, url: c.url, hn_link: c.hn_link, author: c.author, posted_at: c.posted_at, score: c.score, comments: c.comments, snippet: c.snippet, topics: c.topics || [], taste: c.taste ? { label: c.taste.label } : null });
+function briefCheck() {
+  const D = S.disc; if (!D.loaded || D.error) { renderBrief(); return; }
+  const l = briefList(); if (!l.length) { B.stale = false; renderBrief(); return; }
+  if (!B.asked) { loadBrief(); return; }
+  B.stale = !!B.d && briefKey(l) !== B.key; renderBrief();
+}
+async function loadBrief(force) {
+  const l = briefList(); if (!l.length) { renderBrief(); return; }
+  const seq = ++B.seq, key = briefKey(l); B.asked = true; B.loading = true; B.err = ""; B.stale = false; renderBrief();
+  try {
+    const d = await api("gems", { cands: l.map(briefPayload), ...(force === true ? { refresh: true } : {}) }, 100000, INSIGHTS);
+    if (seq !== B.seq) return; B.d = d.briefing ? d : null; B.key = key;
+  } catch (e) { if (seq !== B.seq) return; B.err = e.message; }
+  B.loading = false; renderBrief();
+}
+const briefTime = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+function renderBrief() {
+  const host = $("#briefCard"); if (!host) return; host.replaceChildren();
+  const b = B.d && B.d.briefing;
+  if (!b && !B.loading && !B.err) return;
+  const box = mk("details", { class: "brief", id: "briefBox", open: B.open ? true : null },
+    mk("summary", null, mk("h2", null, "Your briefing"), b ? mk("span", { class: "asof" }, `${plural(B.d.n, "post")} · ${briefTime(B.d.at)}`) : null));
+  const body = mk("div", { class: "bbody" }); box.append(body); host.append(box);
+  if (!b) {
+    if (B.loading) body.append(mk("div", { class: "loading", id: "briefLoading" }, "Reading the new posts…", mk("i")));
+    else body.append(mk("div", { class: "errbox" }, mk("span", null, B.err), mk("button", { type: "button", class: "btn sm", onclick: () => loadBrief() }, "Try again")));
+    return;
+  }
+  if (B.err) body.append(mk("div", { class: "errbox" }, mk("span", null, B.err), mk("button", { type: "button", class: "btn sm", onclick: () => loadBrief() }, "Try again")));
+  if (B.stale && !B.loading) body.append(mk("div", { class: "note" }, mk("span", null, "Your list has changed since this was written."), mk("button", { type: "button", class: "btn sm", id: "briefNew", onclick: () => loadBrief() }, "Brief me on this list")));
+  if (b.looking_at) body.append(mk("p", { class: "blead" }, b.looking_at));
+  for (const t of b.synopsis || []) body.append(mk("p", null, t));
+  if (b.points && b.points.length) body.append(mk("h3", null, "Points worth knowing"), mk("ul", { class: "bpoints" }, b.points.map((t) => mk("li", null, t))));
+  if (b.explore && b.explore.length) {
+    body.append(mk("h3", null, "Worth exploring first"), mk("ol", { class: "bpicks", id: "briefPicks" }, b.explore.map((e) => {
+      const hn = safeUrl(e.hn_link), site = safeUrl(e.url);
+      return mk("li", { class: "bpick" },
+        mk("div", { class: "bt" }, hn ? mk("a", { href: hn, target: "_blank", rel: "noopener noreferrer" }, e.title) : e.title),
+        e.why ? mk("div", { class: "bw" }, e.why) : null,
+        mk("div", { class: "bl" },
+          hn ? mk("a", { href: hn, target: "_blank", rel: "noopener noreferrer" }, "Open the thread") : null,
+          site && site !== hn ? mk("a", { href: site, target: "_blank", rel: "noopener noreferrer" }, e.kind === "show" ? "Open the project" : "Open the link") : null,
+          mk("button", { type: "button", class: "btn link", "data-jump": String(e.hn_id) }, "Show in the list")));
+    })));
+  }
+  body.append(mk("div", { class: "bfoot" },
+    mk("p", { class: "small" }, "Written by AI from the titles and the first part of each post, so it can be wrong. Open the thread before you trust a detail."),
+    mk("button", { type: "button", class: "btn link", id: "briefAgain", onclick: () => loadBrief(true), disabled: B.loading }, B.loading ? "Updating…" : "Update briefing")));
+}
+function briefJump(id) {
+  const D = S.disc, view = discView(), i = view.findIndex((c) => c.hn_id === id);
+  if (i < 0) return toast("That post is hidden by your search or topic filter. Clear it to see the post.");
+  if (i >= D.shown) { D.shown = i + 1; renderDisc(); }
+  const card = $(`#discList [data-id="${id}"]`); if (!card) return;
+  card.setAttribute("tabindex", "-1"); card.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); card.focus({ preventScroll: true });
+}
+$("#briefCard").addEventListener("click", (e) => { const b = e.target.closest("[data-jump]"); if (b) briefJump(Number(b.dataset.jump)); });
+$("#briefCard").addEventListener("toggle", (e) => { if (e.target.id === "briefBox") B.open = e.target.open; }, true);
 
 // ── Start
 function start() {

@@ -19,6 +19,7 @@ Functions are deployed to the Brain's Supabase project by pasting the files in (
 | `brief-focus` | Pinned and Your day (focus) cards | `index.ts`, `focus.ts` |
 | `hn-gems` | Hacker News "Overlooked gems" tool behind `gems.html` | `index.ts`, `hn.ts`, `search.ts`, `taste.ts`, `topics.ts` |
 | `rsotc-act` | The Act page: RSOTC setups, size, ETF stand-ins | `index.ts`, `quotes.ts`, `size.ts`, `vehicles.ts` |
+| `insights` | The AI read on two pages: "Today's read" on Act (shortlist, three sorting rules, step plan and what changed, all worked out in code from the Act board; a short written read that is checked so it never picks a setup or predicts a price) and "Your briefing" on Gems (a synopsis of the posts on screen, points worth knowing, and links to the ones to open in full). Never changes a task, setup, plan or saved post | `index.ts`, `insight.ts` |
 | `rsotc-ladders` | Small helper for Act: Randy's stop/entry/T1-T3 line and the date he first called each setup | `index.ts` |
 
 All of them are `verify_jwt = false` and check a `?key=` value against the `BRIEF_PAGE_KEY` secret instead.
