@@ -1,4 +1,4 @@
-// STUDIO STRONG OPEN BRAIN — Insights v1.0
+// STUDIO STRONG OPEN BRAIN — Insights v1.3
 // The AI read on two pages: "Today's read" on act.html and "Your briefing" on gems.html.
 //   POST ?key=BRIEF_PAGE_KEY   body: { action, ... }     (verify_jwt false, CORS *)
 //   act   { narrate?, refresh? } → the shortlist, three sorting rules, a step plan and what changed, all worked out in code from rsotc-act's
@@ -8,11 +8,12 @@
 //   gems  { cands[], refresh? } → a briefing on the Hacker News posts the page is showing: what he is looking at, a woven synopsis, the
 //         points worth knowing, and links to the posts worth opening in full. Links and titles come from the posts, never from the model.
 // Nothing here changes a task, a setup, a plan or a saved post. State: brief_state rows `insight:act` and `insight:gems` (service role only).
-// Secrets (project-wide, already set): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, BRIEF_PAGE_KEY. Optional: BRIEF_OWNER, ASK_MODEL, BRIEF_MODEL.
+// Secrets (project-wide, already set): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY, BRIEF_PAGE_KEY. Optional: BRIEF_TRIGGER_KEY (also
+// accepted as the key, like the scheduled jobs use), BRIEF_OWNER, ASK_MODEL, BRIEF_MODEL.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import {
-  actFacts, actKey, actPrompt, cleanBriefing, cleanCands, cleanRead, diffSnap, extractJson, fallbackRead, gemsPrompt, idsKey, keptContext,
+  actFacts, actKey, actPrompt, cleanBriefing, cleanCands, cleanRead, diffSnap, extractJson, fallbackRead, gemsPrompt, idsKey, keptContext, readProblem,
   snapshot, todayCentral, type Change, type Json, type Read, type Snap,
 } from "./insight.ts";
 
@@ -20,10 +21,13 @@ const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const SUPABASE_URL = env("SUPABASE_URL");
 const SERVICE_KEY = env("SUPABASE_SERVICE_ROLE_KEY");
 const PAGE_KEY = env("BRIEF_PAGE_KEY");
+const TRIGGER_KEY = env("BRIEF_TRIGGER_KEY");     // the server-side key the scheduled jobs use; accepted here too so the function can be exercised without the page key
 const OWNER = env("BRIEF_OWNER", "dave");
 const ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY");
 const MODEL = env("ASK_MODEL", "claude-sonnet-5-5");
 const FALLBACK_MODEL = env("BRIEF_MODEL", "claude-haiku-4-5-20251001");
+const FALLBACK_KEEP_MS = 5 * 60_000;   // a plain fallback read is kept for five minutes, then the AI is tried again (one bad moment must not stick for the day)
+const RETRY_NOTE = "\n\nYour last reply could not be read as JSON. Reply again with ONLY the JSON object. Inside every string use single quotes ('like this'), never double quotes, and keep each string short.";
 const COOLDOWN_MS = 15_000;            // a second "write it again" inside this window gets the answer already written
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -41,7 +45,7 @@ async function putState(key: string, value: unknown) {
 }
 
 // ── The model call (falls back to the cheaper model if the first can't be used) ──
-async function askModel(system: string, user: string, maxTokens: number): Promise<{ text: string; model: string }> {
+async function askModel(system: string, user: string, maxTokens: number): Promise<{ text: string; model: string; stop: string }> {
   for (const model of [...new Set([MODEL, FALLBACK_MODEL])]) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 55_000);
     try {
@@ -53,7 +57,7 @@ async function askModel(system: string, user: string, maxTokens: number): Promis
       if (!res.ok) { console.error(`insights: ${model} ${res.status}`); continue; }
       const data = await res.json();
       const text = (data.content || []).map((c: { text?: string }) => c.text || "").join("").trim();
-      if (text) return { text, model };
+      if (text) return { text, model, stop: String(data.stop_reason || "") };
     } catch (e) { console.error(`insights: ${model} failed — ${(e as Error).name}`); } finally { clearTimeout(timer); }
   }
   throw new HttpError(502, "The AI step isn't available right now. Try again in a minute.");
@@ -73,7 +77,7 @@ async function fetchBoard(): Promise<Json> {
   finally { clearTimeout(timer); }
 }
 
-interface ActState { day: string; at: string; snap: Snap; prior: { day: string; snap: Snap } | null; key: string; read: Read | null; read_at: string; made_ms: number }
+interface ActState { day: string; at: string; snap: Snap; prior: { day: string; snap: Snap } | null; key: string; read: Read | null; read_at: string; made_ms: number; read_why?: string; read_raw?: string }
 const isState = (v: Json | null): v is Json & ActState => !!v && typeof v.day === "string" && !!v.snap && typeof v.snap === "object";
 
 async function handleAct(b: Json) {
@@ -87,20 +91,29 @@ async function handleAct(b: Json) {
   const prior = st ? (st.day === today ? st.prior : { day: st.day, snap: st.snap }) : null;
   const changes: Change[] | null = prior ? diffSnap(prior.snap, snap) : null;
 
-  let read: Read | null = st && st.key === key && st.read ? st.read : null;
+  const keep = !!st && st.key === key && !!st.read && (st.read.ai === true || Date.now() - (st.made_ms || 0) < FALLBACK_KEEP_MS);
+  let read: Read | null = keep ? st!.read : null;
   let readAt = read && st ? st.read_at : "";
   const recent = !!st && Date.now() - (st.made_ms || 0) < COOLDOWN_MS;
-  let generated = false;
+  let generated = false, why = st && st.read_why || "", rawText = st && st.read_raw || "";
   if (narrate && (!read || (refresh && !recent))) {
-    generated = true;
+    generated = true; why = ""; rawText = "";
     let made: Read | null = null;
     if (facts.counts.total > 0) {
       try {
         const p = actPrompt(facts, changes);
-        const out = await askModel(p.system, p.user, 700);
-        made = cleanRead(extractJson(out.text, "headline"));
-        if (!made) console.error("insights: act read failed the check");
-      } catch (e) { console.error("insights: act read", (e as Error).message); }
+        let note = "";
+        for (let attempt = 1; attempt <= 2 && !made; attempt++) {
+          const out = await askModel(p.system, p.user + note, 700);
+          const o = extractJson(out.text, "headline"), prob = readProblem(o);
+          made = prob ? null : cleanRead(o);
+          if (!made) {
+            why = prob || "unusable"; rawText = out.text.slice(0, 700); console.error(`insights: act read turned away (try ${attempt}):`, why);
+            note = `\n\nYour last reply was turned away (${why.slice(0, 60)}). Write it again: only describe the facts, no advice, nothing about what to do or not do, no prices, percentages or decimals. JSON only.`;
+          }
+        }
+        if (made) { why = ""; rawText = ""; }
+      } catch (e) { why = "model: " + (e as Error).message; console.error("insights: act read", why); }
     }
     read = made || fallbackRead(facts);
     readAt = new Date().toISOString();
@@ -108,6 +121,7 @@ async function handleAct(b: Json) {
   const next: ActState = {
     day: today, at: new Date().toISOString(), snap, prior: st ? prior : null, key, read: read, read_at: readAt,
     made_ms: generated ? Date.now() : st ? st.made_ms || 0 : 0,
+    read_why: why, read_raw: rawText,       // why the plain fallback was shown, and what the model wrote (private; read with SQL when something looks off)
   };
   await putState("insight:act", next);
   const { rows: _rows, ...pub } = facts;
@@ -129,9 +143,20 @@ async function handleGems(b: Json) {
   if (error) console.error("gems kept", error.message);
   const kept = keptContext((rows || []) as Json[]);
   const p = gemsPrompt(cands, kept);
-  const out = await askModel(p.system, p.user, 1800);
-  const briefing = cleanBriefing(extractJson(out.text, "synopsis"), cands);
-  if (!briefing) throw new HttpError(502, "The AI step didn't give a usable briefing. Try again.");
+  let out = await askModel(p.system, p.user, 2400);
+  let briefing = cleanBriefing(extractJson(out.text, "synopsis"), cands);
+  if (!briefing) {
+    // One more go, telling the model what went wrong. What it wrote is kept (private) so a failure can be read with SQL.
+    console.error("insights: gems briefing unusable", out.model, out.stop, out.text.length);
+    await putState("insight:gems_error", { at: new Date().toISOString(), try: 1, model: out.model, stop: out.stop, len: out.text.length, raw: out.text.slice(0, 2500) });
+    out = await askModel(p.system, p.user + RETRY_NOTE, 2400);
+    briefing = cleanBriefing(extractJson(out.text, "synopsis"), cands);
+    if (!briefing) {
+      console.error("insights: gems briefing unusable again", out.model, out.stop, out.text.length);
+      await putState("insight:gems_error", { at: new Date().toISOString(), try: 2, model: out.model, stop: out.stop, len: out.text.length, raw: out.text.slice(0, 2500) });
+      throw new HttpError(502, "The AI step didn't give a usable briefing. Try again.");
+    }
+  }
   const at = new Date().toISOString();
   await putState("insight:gems", { ids_key: key, at, made_ms: Date.now(), model: out.model, briefing });
   return json({ ok: true, cached: false, n: cands.length, at, briefing });
@@ -146,7 +171,7 @@ function relink(b: Json, cands: ReturnType<typeof cleanCands>) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const key = new URL(req.url).searchParams.get("key") || "";
-  if (!PAGE_KEY || key !== PAGE_KEY) return json({ error: "Invalid or missing key" }, 401);
+  if (!key || !((PAGE_KEY && key === PAGE_KEY) || (TRIGGER_KEY && key === TRIGGER_KEY))) return json({ error: "Invalid or missing key" }, 401);
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   try {
     const b = await req.json().catch(() => ({})) as Json;
