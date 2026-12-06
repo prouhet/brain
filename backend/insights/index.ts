@@ -5,9 +5,9 @@
 //         board, plus (when narrate is true) a short plain-language read written by the model. Act never picks a setup, so the model is
 //         told not to, and what it writes is checked before it is shown (insight.ts). If the model is down or fails the check, the read is
 //         built in code from the counts instead (ai: false). Fresh first: setups Randy has not updated in two weeks, or whose latest note Jev
-//         reads as over (rsotc_setup_reads), are counted apart (counts.old) and left out of the shortlists and the written read. Things he only mentioned in passing (a view in a video or his weekly idea
-//         list, not a trade he has filed or called; rsotc_act_extras says which kind each setup is) are left out altogether: not listed and
-//         not in counts.total (counts.ideas says how many). A setup he calls a live trade, or offers an objective entry on, in a video but has not filed on
+//         reads as over (rsotc_setup_reads), are counted apart (counts.old) and left out of the shortlists and the written read. Things he only mentioned in passing (a view in a video, a comment or his weekly
+//         idea list, not a trade he has filed or called; rsotc_act_extras says which kind each setup is) are left out altogether: not listed and
+//         not in counts.total (counts.ideas says how many). A setup he calls a live trade, or offers an objective entry on, in a video or a comment but has not filed on
 //         his site yet stays in (kind "video", counts.video says how many) and the read says so in one clause. Nothing is deleted.
 //   gems  { cands[], refresh? } → a briefing on the Hacker News posts the page is showing: what he is looking at, a woven synopsis, the
 //         points worth knowing, and links to the posts worth opening in full. Links and titles come from the posts, never from the model.

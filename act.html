@@ -809,11 +809,13 @@ function isOld(s) {
 const RT_WORDS = { active: "Active Trade", setup: "Trade Setup" };
 //    "done" = the latest post about it is under Completed Trades and not also under Active Trades (Randy files a target-hit post under both while the trade
 //    runs, and moves it to Completed only when the trade is over). It is left out the same way. The insights function runs the same rule.
-//    "video" = not filed on his site, but his latest video chapter line about it (last 14 days) calls it an active trade or offers an objective entry on the
-//    same side. The sorting is done in SQL (rsotc_video_calls). These are listed and counted like the others, with a "From his video" tag. The insights function runs the same rule.
+//    "video" = not filed on his site, but his latest video chapter line OR his own comment about it (last 14 days) calls it an active trade or offers an
+//    objective entry on the same side. The sorting is done in SQL (rsotc_video_calls, rsotc_comment_calls); rt.via says which ("video" or "comment").
+//    These are listed and counted like the others, with a "From his video" or "From his comment" tag. The insights function runs the same rule.
 function rtOf(s) { const x = S.extras && S.extras[s.id], r = x && x.rt; return r && (r.kind === "active" || r.kind === "setup" || r.kind === "video" || r.kind === "idea" || r.kind === "done") ? r : null; }
 function videoWords(rt) { return rt.sub === "entry" ? "offers an objective entry on this" : "calls this an active trade"; }
-function videoWhen(rt) { return `${ymd(rt.at) ? "his " + dayLong(rt.at) + " video" : "a recent video"}${typeof rt.ts === "string" && /^\d{1,2}:\d{2}(:\d{2})?$/.test(rt.ts) ? " (at " + rt.ts + ")" : ""}`; }
+const viaComment = (rt) => rt.via === "comment";
+function videoWhen(rt) { const w = viaComment(rt) ? "comment" : "video"; return `${ymd(rt.at) ? "his " + dayLong(rt.at) + " " + w : "a recent " + w}${!viaComment(rt) && typeof rt.ts === "string" && /^\d{1,2}:\d{2}(:\d{2})?$/.test(rt.ts) ? " (at " + rt.ts + ")" : ""}`; }
 function isIdea(s) { if (s.group === "plan") return false; const r = rtOf(s); return !!r && r.kind === "idea"; }
 function isDone(s) { if (s.group === "plan") return false; const r = rtOf(s); return !!r && r.kind === "done"; }
 const groupOf = (s) => (isOld(s) ? "old" : s.group);
@@ -845,7 +847,7 @@ function setupCard(s) {
   return h("button", { type: "button", class: "setup", data: { id: s.id, ticker: s.ticker }, "aria-label": `${s.ticker} ${dirWord(s.direction)}${rec ? ". Recommended " + dayShort(rec.first) : ""}. Open` },
     h("span", { class: "l1" }, h("span", { class: "tk" }, s.ticker), h("span", { class: "pill " + dirWord(s.direction) }, dirWord(s.direction)), h("span", { class: "pill st" }, s.status), s.tf ? h("span", { class: "pill" }, s.tf) : null,
       rt && (rt.kind === "active" || rt.kind === "setup") ? h("span", { class: "pill rt", title: `Randy lists this under ${RT_WORDS[rt.kind]}s on his site${ymd(rt.at) ? ", last posted " + dayLong(rt.at) : ""}` }, RT_WORDS[rt.kind]) : null,
-      rt && rt.kind === "video" ? h("span", { class: "pill rt", title: `Randy ${videoWords(rt)} in ${videoWhen(rt)}. It isn't filed under Active Trades or Trade Setups on his site yet.` }, "From his video") : null,
+      rt && rt.kind === "video" ? h("span", { class: "pill rt", title: `Randy ${videoWords(rt)} in ${videoWhen(rt)}. It isn't filed under Active Trades or Trade Setups on his site yet.` }, viaComment(rt) ? "From his comment" : "From his video") : null,
       showJev ? h("span", { class: "pill jev", title: "Jev's read of Randy's latest note. A read of his words only, not advice and not a view on the price." }, (jevUnsure(jev) ? "Jev unsure: " : "Jev: ") + JEV_WORDS[jev.label]) : null,
       rec ? h("span", { class: "when", title: `Randy first called this ${dayLong(rec.first)} (${agoText(daysAgo(rec.first))})` }, "Recommended " + dayShort(rec.first)) : null),
     age != null ? h("span", { class: "upd" + (age >= OLD_DAYS ? " stale" : ""), title: `Randy last updated this ${dayLong(lastDay(s))}` }, "Randy updated " + agoText(age)) : null,
@@ -867,11 +869,12 @@ function renderSetups() {
   const ownSetups = mine(), left = b.setups.length - ownSetups.length;
   const ni = b.setups.filter(isIdea).length, nd = b.setups.filter(isDone).length;
   if (left) stats.append(h("span", { id: "splitNote" }, [
-    ni && `${ni} ${ni === 1 ? "thing" : "things"} Randy only mentioned in passing (a view in a video or his weekly list, not a trade he has filed or called)`,
+    ni && `${ni} ${ni === 1 ? "thing" : "things"} Randy only mentioned in passing (a view in a video, a comment or his weekly list, not a trade he has filed or called)`,
     nd && `${nd} ${nd === 1 ? "trade" : "trades"} he has moved to Completed Trades on his site`,
   ].filter(Boolean).join(" and ") + ` ${left === 1 ? "isn't" : "aren't"} listed or counted here. Nothing is deleted.`));
-  const nv = b.setups.filter((s) => { const r = rtOf(s); return !!r && r.kind === "video"; }).length;
-  if (nv) stats.append(h("span", { id: "videoNote" }, `${nv} ${nv === 1 ? "setup is" : "setups are"} from his videos: he calls ${nv === 1 ? "it" : "them"} a live trade or offers an entry there, but ${nv === 1 ? "it isn't" : "they aren't"} filed on his site yet.`));
+  const vs = b.setups.map(rtOf).filter((r) => !!r && r.kind === "video"), nv = vs.length, nvc = vs.filter(viaComment).length;
+  const vsrc = nvc === 0 ? "his videos" : nvc === nv ? "his comments" : "his videos or comments";
+  if (nv) stats.append(h("span", { id: "videoNote" }, `${nv} ${nv === 1 ? "setup is" : "setups are"} from ${vsrc}: he calls ${nv === 1 ? "it" : "them"} a live trade or offers an entry there, but ${nv === 1 ? "it isn't" : "they aren't"} filed on his site yet.`));
   if (S.extrasErr && !S.extras) stats.append(h("span", { id: "extrasNote" }, "Price lines and dates are unavailable right now."));
   if (S.boardErr) list.append(h("div", { class: "errbox" }, h("span", null, "Couldn't refresh: " + S.boardErr)));
   if (!S.settingsSaved || S.riskBudget == null) {
@@ -921,7 +924,7 @@ function fillSheetExtras() {
   if (rt && (rt.kind === "active" || rt.kind === "setup")) said.push(`Randy lists this under ${RT_WORDS[rt.kind]}s on his site${ymd(rt.at) ? " (last posted " + dayLong(rt.at) + ")" : ""}.`);
   else if (rt && rt.kind === "done") said.push(`Randy has moved this to Completed Trades on his site${ymd(rt.at) ? " (last posted " + dayLong(rt.at) + ")" : ""}.`);
   else if (rt && rt.kind === "video") said.push(`Randy ${videoWords(rt)} in ${videoWhen(rt)}, but it isn't filed under Active Trades or Trade Setups on his site yet.`);
-  else if (rt) said.push("He hasn't put this under Active Trades or Trade Setups on his site. It comes from a video or his weekly idea list.");
+  else if (rt) said.push("He hasn't put this under Active Trades or Trade Setups on his site. It comes from a video, a comment or his weekly idea list.");
   if (said.length) when.append(said.join(" "));
   const jev = jevOf(s);
   if (jev) when.append(h("div", { class: "jevline", id: "sheetJev" }, h("b", null, "Jev's read of Randy's note: "), JEV_WORDS[jev.label] + (jevUnsure(jev) && jev.label !== "unclear" ? " (Jev is unsure)" : ""),
