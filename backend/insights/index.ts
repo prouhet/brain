@@ -1,4 +1,4 @@
-// STUDIO STRONG OPEN BRAIN — Insights v1.4
+// STUDIO STRONG OPEN BRAIN — Insights v1.5
 // The AI read on two pages: "Today's read" on act.html and "Your briefing" on gems.html.
 //   POST ?key=BRIEF_PAGE_KEY   body: { action, ... }     (verify_jwt false, CORS *)
 //   act   { narrate?, refresh? } → the shortlist, three sorting rules, a step plan and what changed, all worked out in code from rsotc-act's
@@ -118,12 +118,12 @@ async function handleAct(b: Json) {
         const p = actPrompt(facts, changes);
         let note = "";
         for (let attempt = 1; attempt <= 2 && !made; attempt++) {
-          const out = await askModel(p.system, p.user + note, 700);
+          const out = await askModel(p.system, p.user + note, 900);
           const o = extractJson(out.text, "headline"), prob = readProblem(o);
           made = prob ? null : cleanRead(o);
           if (!made) {
-            why = prob || "unusable"; rawText = out.text.slice(0, 700); console.error(`insights: act read turned away (try ${attempt}):`, why);
-            note = `\n\nYour last reply was turned away (${why.slice(0, 60)}). Write it again: only describe the facts, no advice, nothing about what to do or not do, no prices, percentages or decimals. JSON only.`;
+            why = prob || "unusable"; rawText = `[${out.stop || "?"}, ${out.text.length} chars] ` + out.text.slice(0, 1800); console.error(`insights: act read turned away (try ${attempt}):`, why);
+            note = `\n\nYour last reply was turned away (${why.slice(0, 60)}). Write it again: only describe the facts, no advice, nothing about what to do or not do, no prices, percentages or decimals. JSON only, and inside every string use single quotes ('like this'), never double quotes.`;
           }
         }
         if (made) { why = ""; rawText = ""; }
