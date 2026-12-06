@@ -807,10 +807,13 @@ function isOld(s) {
 //    Act is about Randy's own setups, so a setup under neither list (something he only mentioned in passing) is left out of the list and the count
 //    altogether, one dim line says how many. Nothing is deleted. A plan you made is never left out. The insights function runs the same rule.
 const RT_WORDS = { active: "Active Trade", setup: "Trade Setup" };
-function rtOf(s) { const x = S.extras && S.extras[s.id], r = x && x.rt; return r && (r.kind === "active" || r.kind === "setup" || r.kind === "idea") ? r : null; }
+//    "done" = the latest post about it is under Completed Trades and not also under Active Trades (Randy files a target-hit post under both while the trade
+//    runs, and moves it to Completed only when the trade is over). It is left out the same way. The insights function runs the same rule.
+function rtOf(s) { const x = S.extras && S.extras[s.id], r = x && x.rt; return r && (r.kind === "active" || r.kind === "setup" || r.kind === "idea" || r.kind === "done") ? r : null; }
 function isIdea(s) { if (s.group === "plan") return false; const r = rtOf(s); return !!r && r.kind === "idea"; }
+function isDone(s) { if (s.group === "plan") return false; const r = rtOf(s); return !!r && r.kind === "done"; }
 const groupOf = (s) => (isOld(s) ? "old" : s.group);
-const mine = () => (S.board && S.board.setups ? S.board.setups.filter((s) => !isIdea(s)) : []);   // Randy's own setups: the ones Act lists and counts
+const mine = () => (S.board && S.board.setups ? S.board.setups.filter((s) => !isIdea(s) && !isDone(s)) : []);   // Randy's own setups: the ones Act lists and counts
 
 const GROUPS = [
   { key: "plan", title: "You have a plan", sub: "Open these under My plans.", open: true },
@@ -837,7 +840,7 @@ function setupCard(s) {
   const rrText = L && L.rr && !/^—/.test(L.rr) ? "RR " + L.rr : "";
   return h("button", { type: "button", class: "setup", data: { id: s.id, ticker: s.ticker }, "aria-label": `${s.ticker} ${dirWord(s.direction)}${rec ? ". Recommended " + dayShort(rec.first) : ""}. Open` },
     h("span", { class: "l1" }, h("span", { class: "tk" }, s.ticker), h("span", { class: "pill " + dirWord(s.direction) }, dirWord(s.direction)), h("span", { class: "pill st" }, s.status), s.tf ? h("span", { class: "pill" }, s.tf) : null,
-      rt && rt.kind !== "idea" ? h("span", { class: "pill rt", title: `Randy lists this under ${RT_WORDS[rt.kind]}s on his site${ymd(rt.at) ? ", last posted " + dayLong(rt.at) : ""}` }, RT_WORDS[rt.kind]) : null,
+      rt && (rt.kind === "active" || rt.kind === "setup") ? h("span", { class: "pill rt", title: `Randy lists this under ${RT_WORDS[rt.kind]}s on his site${ymd(rt.at) ? ", last posted " + dayLong(rt.at) : ""}` }, RT_WORDS[rt.kind]) : null,
       showJev ? h("span", { class: "pill jev", title: "Jev's read of Randy's latest note. A read of his words only, not advice and not a view on the price." }, (jevUnsure(jev) ? "Jev unsure: " : "Jev: ") + JEV_WORDS[jev.label]) : null,
       rec ? h("span", { class: "when", title: `Randy first called this ${dayLong(rec.first)} (${agoText(daysAgo(rec.first))})` }, "Recommended " + dayShort(rec.first)) : null),
     age != null ? h("span", { class: "upd" + (age >= OLD_DAYS ? " stale" : ""), title: `Randy last updated this ${dayLong(lastDay(s))}` }, "Randy updated " + agoText(age)) : null,
@@ -857,7 +860,11 @@ function renderSetups() {
     h("button", { type: "button", class: "btn link", id: "refreshSetups", onclick: () => { loadBoard(); loadPlans(); }, disabled: S.boardLoading }, S.boardLoading ? "Refreshing…" : "Refresh"),
     h("span", null, "Not ranked. Sorted by ticker."));
   const ownSetups = mine(), left = b.setups.length - ownSetups.length;
-  if (left) stats.append(h("span", { id: "splitNote" }, `${left} ${left === 1 ? "thing" : "things"} Randy only mentioned in passing (a video or his weekly list, not under Active Trades or Trade Setups) ${left === 1 ? "isn't" : "aren't"} listed or counted here. Nothing is deleted.`));
+  const ni = b.setups.filter(isIdea).length, nd = b.setups.filter(isDone).length;
+  if (left) stats.append(h("span", { id: "splitNote" }, [
+    ni && `${ni} ${ni === 1 ? "thing" : "things"} Randy only mentioned in passing (a video or his weekly list, not under Active Trades or Trade Setups)`,
+    nd && `${nd} ${nd === 1 ? "trade" : "trades"} he has moved to Completed Trades on his site`,
+  ].filter(Boolean).join(" and ") + ` ${left === 1 ? "isn't" : "aren't"} listed or counted here. Nothing is deleted.`));
   if (S.extrasErr && !S.extras) stats.append(h("span", { id: "extrasNote" }, "Price lines and dates are unavailable right now."));
   if (S.boardErr) list.append(h("div", { class: "errbox" }, h("span", null, "Couldn't refresh: " + S.boardErr)));
   if (!S.settingsSaved || S.riskBudget == null) {
@@ -868,8 +875,8 @@ function renderSetups() {
   const all = ownSetups.filter((s) => !q || s.ticker.includes(q));
   if (!ownSetups.length) { list.append(h("div", { class: "empty" }, h("p", null, "Randy has no open setups right now."))); return; }
   if (!all.length) {
-    const passing = q && b.setups.some((s) => isIdea(s) && s.ticker.includes(q));
-    list.append(h("div", { class: "empty" }, h("p", null, passing ? `Randy only mentioned "${S.q.trim()}" in passing, so it isn't listed here.` : `No setup matches "${S.q.trim()}".`))); return;
+    const hid = q ? b.setups.filter((s) => (isIdea(s) || isDone(s)) && s.ticker.includes(q)) : [];
+    list.append(h("div", { class: "empty" }, h("p", null, !hid.length ? `No setup matches "${S.q.trim()}".` : hid.every(isDone) ? `Randy has moved "${S.q.trim()}" to Completed Trades, so it isn't listed here.` : `Randy only mentioned "${S.q.trim()}" in passing, so it isn't listed here.`))); return;
   }
   for (const g of GROUPS) {
     const rows = all.filter((s) => groupOf(s) === g.key);
@@ -904,7 +911,8 @@ function fillSheetExtras() {
   if (x && ymd(x.first)) said.push(`Randy first called this ${dayLong(x.first)} (${agoText(daysAgo(x.first))}).`);
   if (ymd(ld)) said.push(x && x.first === ld ? "He hasn't updated it since." : `He last updated it ${dayLong(ld)} (${agoText(daysAgo(ld))}).`);
   const rt = rtOf(s);
-  if (rt && rt.kind !== "idea") said.push(`Randy lists this under ${RT_WORDS[rt.kind]}s on his site${ymd(rt.at) ? " (last posted " + dayLong(rt.at) + ")" : ""}.`);
+  if (rt && (rt.kind === "active" || rt.kind === "setup")) said.push(`Randy lists this under ${RT_WORDS[rt.kind]}s on his site${ymd(rt.at) ? " (last posted " + dayLong(rt.at) + ")" : ""}.`);
+  else if (rt && rt.kind === "done") said.push(`Randy has moved this to Completed Trades on his site${ymd(rt.at) ? " (last posted " + dayLong(rt.at) + ")" : ""}.`);
   else if (rt) said.push("He hasn't put this under Active Trades or Trade Setups on his site. It comes from a video or his weekly idea list.");
   if (said.length) when.append(said.join(" "));
   const jev = jevOf(s);
