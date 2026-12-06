@@ -1,11 +1,13 @@
-// STUDIO STRONG OPEN BRAIN — Insights v1.5
+// STUDIO STRONG OPEN BRAIN — Insights v1.7
 // The AI read on two pages: "Today's read" on act.html and "Your briefing" on gems.html.
 //   POST ?key=BRIEF_PAGE_KEY   body: { action, ... }     (verify_jwt false, CORS *)
 //   act   { narrate?, refresh? } → the shortlist, three sorting rules, a step plan and what changed, all worked out in code from rsotc-act's
 //         board, plus (when narrate is true) a short plain-language read written by the model. Act never picks a setup, so the model is
 //         told not to, and what it writes is checked before it is shown (insight.ts). If the model is down or fails the check, the read is
 //         built in code from the counts instead (ai: false). Fresh first: setups Randy has not updated in two weeks, or whose latest note Jev
-//         reads as over (rsotc_setup_reads), are counted apart (counts.old) and left out of the shortlists and the written read. Nothing is deleted.
+//         reads as over (rsotc_setup_reads), are counted apart (counts.old) and left out of the shortlists and the written read. Things he only mentioned in passing (a video or his weekly idea
+//         list, not under Active Trades or Trade Setups on his site; rsotc_act_extras says which list each setup is on) are left out altogether: not listed and
+//         not in counts.total (counts.ideas says how many). Nothing is deleted.
 //   gems  { cands[], refresh? } → a briefing on the Hacker News posts the page is showing: what he is looking at, a woven synopsis, the
 //         points worth knowing, and links to the posts worth opening in full. Links and titles come from the posts, never from the model.
 // Nothing here changes a task, a setup, a plan or a saved post. State: brief_state rows `insight:act` and `insight:gems` (service role only).
