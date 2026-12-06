@@ -1,10 +1,11 @@
-// STUDIO STRONG OPEN BRAIN — Insights v1.3
+// STUDIO STRONG OPEN BRAIN — Insights v1.4
 // The AI read on two pages: "Today's read" on act.html and "Your briefing" on gems.html.
 //   POST ?key=BRIEF_PAGE_KEY   body: { action, ... }     (verify_jwt false, CORS *)
 //   act   { narrate?, refresh? } → the shortlist, three sorting rules, a step plan and what changed, all worked out in code from rsotc-act's
 //         board, plus (when narrate is true) a short plain-language read written by the model. Act never picks a setup, so the model is
 //         told not to, and what it writes is checked before it is shown (insight.ts). If the model is down or fails the check, the read is
-//         built in code from the counts instead (ai: false).
+//         built in code from the counts instead (ai: false). Fresh first: setups Randy has not updated in two weeks, or whose latest note Jev
+//         reads as over (rsotc_setup_reads), are counted apart (counts.old) and left out of the shortlists and the written read. Nothing is deleted.
 //   gems  { cands[], refresh? } → a briefing on the Hacker News posts the page is showing: what he is looking at, a woven synopsis, the
 //         points worth knowing, and links to the posts worth opening in full. Links and titles come from the posts, never from the model.
 // Nothing here changes a task, a setup, a plan or a saved post. State: brief_state rows `insight:act` and `insight:gems` (service role only).
@@ -13,8 +14,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import {
-  actFacts, actKey, actPrompt, cleanBriefing, cleanCands, cleanRead, diffSnap, extractJson, fallbackRead, gemsPrompt, idsKey, keptContext, readProblem,
-  snapshot, todayCentral, type Change, type Json, type Read, type Snap,
+  actFacts, actKey, actPrompt, cleanBriefing, cleanCands, cleanRead, diffSnap, extractJson, fallbackRead, gemsPrompt, idsKey, keptContext, markFreshness,
+  readProblem, snapshot, todayCentral, type Change, type Extra, type Json, type Read, type Snap,
 } from "./insight.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
@@ -77,12 +78,25 @@ async function fetchBoard(): Promise<Json> {
   finally { clearTimeout(timer); }
 }
 
+// The day Randy last touched each setup, and Jev's read of his latest note. Same SQL the Act page uses. If it fails the board is used as it is
+// (ages then come from each row's own date, and there are no Jev labels), so the read never depends on it.
+async function fetchExtras(board: Json): Promise<Record<string, Extra> | null> {
+  try {
+    const ids = (Array.isArray(board.setups) ? board.setups as Json[] : []).map((s) => String(s.id)).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    if (!ids.length) return null;
+    const { data, error } = await db.rpc("rsotc_act_extras", { prices: {}, only_ids: ids });
+    if (error || !data || typeof data !== "object" || Array.isArray(data)) { if (error) console.error("insights: extras", error.message); return null; }
+    return data as Record<string, Extra>;
+  } catch (e) { console.error("insights: extras", (e as Error).message); return null; }
+}
+
 interface ActState { day: string; at: string; snap: Snap; prior: { day: string; snap: Snap } | null; key: string; read: Read | null; read_at: string; made_ms: number; read_why?: string; read_raw?: string }
 const isState = (v: Json | null): v is Json & ActState => !!v && typeof v.day === "string" && !!v.snap && typeof v.snap === "object";
 
 async function handleAct(b: Json) {
   const today = todayCentral(), narrate = b.narrate === true, refresh = b.refresh === true;
-  const board = await fetchBoard();
+  const raw0 = await fetchBoard();
+  const board = markFreshness(raw0, await fetchExtras(raw0));
   const facts = actFacts(board);
   const snap = snapshot(board), key = actKey(board, today);
   const raw = await getState("insight:act");
