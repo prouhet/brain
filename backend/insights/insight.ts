@@ -55,15 +55,15 @@ export type Dir = "long" | "short";
 export type RuleKey = "closest" | "reward" | "stop";
 export const RULES: Array<{ key: RuleKey; label: string; note: string }> = [
   { key: "closest", label: "Closest to Randy's entry", note: "The price is nearest to where he says to get in." },
-  { key: "reward", label: "Reward vs. risk", note: "Biggest gap between his first target and his stop, using his own levels." },
-  { key: "stop", label: "Smallest stop", note: "His stop sits closest to his entry, so the most shares fit your risk number." },
+  { key: "reward", label: "Reward vs. risk", note: "Biggest gap between his first target and his stop, using his own levels. Measured from his entry, or from the price once it has moved past his entry." },
+  { key: "stop", label: "Smallest stop", note: "His stop sits closest to where you would get in (his entry, or the price once it is past his entry), so the most shares fit your risk number." },
 ];
 export const LIST_MAX = 5;
 
 export interface ReadyRow {
   id: string; ticker: string; direction: Dir; price: number | null; entry: number; stop: number;
   target_label: string; target: number | null; away_pct: number | null; entry_side: "above" | "below" | "at" | null;
-  risk_pct: number; rr: number | null; past_stop: boolean; past_target: boolean; age_days: number | null;
+  risk_pct: number; rr: number | null; from_price: boolean; past_stop: boolean; past_target: boolean; age_days: number | null;
 }
 export interface Warn { kind: "past_stop" | "past_target" | "no_prices" | "no_price"; ticker?: string; direction?: Dir; text: string }
 export interface Step { id: "risk" | "rule" | "plan" | "fund" | "place" | "watch"; title: string; detail: string; done: boolean; tab: "account" | "plans" | null }
@@ -79,16 +79,21 @@ export function readyRow(s: Row): ReadyRow | null {
   const entry = num(r.entry), stop = num(r.stop), price = num(s.price);
   if (entry == null || stop == null || entry <= 0) return null;
   if (dir === "long" ? stop >= entry : stop <= entry) return null;
-  const risk = Math.abs(entry - stop);
+  // Where you would actually get in: Randy's entry, unless the price has already moved past it on the profit side. Then it is the price, so a
+  // setup that has run is not scored as if you could still get in where he did. (Only the reward-vs-risk and smallest-stop rules use this.)
+  const from_price = price != null && (dir === "long" ? price > entry : price < entry);
+  const basis = from_price ? (price as number) : entry;
+  const risk = Math.abs(basis - stop);
   const tg = (Array.isArray(r.targets) ? r.targets : [])
     .filter((t: Row) => t && num(t.price) != null && !t.hit && !t.potential && (dir === "long" ? (t.price as number) > entry : (t.price as number) < entry))
     .sort((a: Row, b: Row) => (dir === "long" ? a.price - b.price : b.price - a.price))[0] as Row | undefined;
+  const reward = tg ? (dir === "long" ? (tg.price as number) - basis : basis - (tg.price as number)) : null;
   const toEntry = num(s.pct && s.pct.to_entry);
   return {
     id: String(s.id), ticker: sym(s.ticker), direction: dir, price, entry, stop,
     target_label: tg ? scrub(tg.label, 20) || "T1" : "", target: tg ? (tg.price as number) : null,
     away_pct: toEntry == null ? null : r1(Math.abs(toEntry)), entry_side: toEntry == null ? null : toEntry > 0 ? "above" : toEntry < 0 ? "below" : "at",
-    risk_pct: r1((risk / entry) * 100), rr: tg ? r1(Math.abs((tg.price as number) - entry) / risk) : null,
+    risk_pct: r1((risk / basis) * 100), rr: reward == null ? null : r1(Math.max(reward, 0) / risk), from_price,
     past_stop: price != null && (dir === "long" ? price <= stop : price >= stop),
     past_target: !!tg && price != null && (dir === "long" ? price >= (tg.price as number) : price <= (tg.price as number)),
     age_days: num(s.age_days),
@@ -137,6 +142,19 @@ export function isOld(group: string, age: number | null, jev: { label: JevLabel;
   if (age != null && age >= OLD_DAYS) return true;
   return !!jev && (jev.label === "played_out" || jev.label === "invalid") && (jev.conf ?? 0) >= JEV_CONF;
 }
+// ── Already running ───
+// A setup Randy is already in is not a fresh entry: he has hit a target on it, or the price has moved RUN_PCT percent (of his entry) or more past his
+// entry on the profit side. It still counts as his setup and nothing is deleted, but it goes in its own group ("Randy is already in these"),
+// not in Ready to plan, and not in the shortlists. Pure facts from his own levels and the price; it judges nothing. The page runs the same rule.
+export const RUN_PCT = 3;
+export interface RunInfo { hits: string[]; past_pct: number | null }
+export function runInfo(s: Row): RunInfo | null {
+  const dir = dirOf(s), r = s.randy || {}, entry = num(r.entry), price = num(s.price);
+  let hits = objects(r.targets).filter((t) => t.hit).map((t) => scrub(t.label, 12) || "target");
+  if (!hits.length) { const m = /\bT(\d+) hit\b/i.exec(String(s.status ?? "")); if (m) hits = ["T" + m[1]]; }
+  const past = entry != null && entry > 0 && price != null ? r1(((dir === "long" ? price - entry : entry - price) / entry) * 100) : null;
+  return hits.length > 0 || (past != null && past >= RUN_PCT) ? { hits, past_pct: past } : null;
+}
 // Which list Randy's own site has the setup on. null when the lookup failed or said something unexpected (then nothing is set aside for it).
 export function randyKind(extra: Extra | undefined): RandyKind | null {
   const k = extra && extra.rt && extra.rt.kind;
@@ -158,7 +176,9 @@ export function markFreshness(board: Row, extras: Record<string, Extra> | null):
     const x = extras && extras[String(s.id)], age = ageDays(s, x || undefined, today), jev = jevRead(x || undefined);
     const kind = randyKind(x || undefined), idea = isIdea(String(s.group), kind), done = isDone(String(s.group), kind);
     const old = !idea && !done && isOld(String(s.group), age, jev);
-    return { ...s, age_days: age, jev, old, kind, idea, done };
+    // Only a setup that could otherwise be ordered as Randy gave it ("ready") is moved to the running group; the other groups are left as they are.
+    const running = !idea && !done && !old && String(s.group) === "ready" ? runInfo(s) : null;
+    return { ...s, age_days: age, jev, old, kind, idea, done, running };
   });
   return { ...board, setups };
 }
@@ -176,7 +196,7 @@ export function shortlists(rows: ReadyRow[], max = LIST_MAX): Record<RuleKey, Re
 
 export interface ActFacts {
   today: string; mode: "live" | "planning"; prices_ok: boolean; price_note: string;
-  risk_set: boolean; funded: boolean; counts: { total: number; plan: number; ready: number; estimate: number; etf: number; needs: number; blocked: number; old: number; ideas: number; done: number; video: number };
+  risk_set: boolean; funded: boolean; counts: { total: number; plan: number; ready: number; running: number; estimate: number; etf: number; needs: number; blocked: number; old: number; ideas: number; done: number; video: number };
   ready_total: number; rules: typeof RULES; lists: Record<RuleKey, ReadyRow[]>; warns: Warn[]; steps: Step[];
   plans: { planned: number; placed: number; filled: number };
   rows: ReadyRow[];   // every recent ready setup (not the older ones), for the prompt; the page is sent only the three short lists
@@ -184,9 +204,10 @@ export interface ActFacts {
 
 export function actFacts(board: Row): ActFacts {
   const setups = objects(board.setups);
-  const counts = { total: 0, plan: 0, ready: 0, estimate: 0, etf: 0, needs: 0, blocked: 0, old: 0, ideas: 0, done: 0, video: 0 };
+  const counts = { total: 0, plan: 0, ready: 0, running: 0, estimate: 0, etf: 0, needs: 0, blocked: 0, old: 0, ideas: 0, done: 0, video: 0 };
   const plans = { planned: 0, placed: 0, filled: 0 };
   const rows: ReadyRow[] = [];
+  const runRows: ReadyRow[] = [];   // setups Randy is already in: not listed or sorted as ready, but a price past his stop or next target is still worth a heads-up
   const warns: Warn[] = [];
   for (const s of setups) {
     // Things Randy only mentioned in passing are counted apart and are not part of the total: Act is about his own setups.
@@ -195,15 +216,17 @@ export function actFacts(board: Row): ActFacts {
     // Not filed on his site yet, but he calls it a live trade or offers an entry in a video: listed and counted like the rest, and counted here as well.
     if (s.kind === "video") counts.video++;
     // Older ones are still his setups, so they stay in the total, but they never reach the lists.
-    const g = s.old === true && FOLDABLE.includes(String(s.group)) ? "old" : String(s.group);
+    // A setup Randy is already in (a target hit, or the price well past his entry) is counted in its own group, not as ready to plan.
+    const g = s.old === true && FOLDABLE.includes(String(s.group)) ? "old" : s.running && String(s.group) === "ready" ? "running" : String(s.group);
     if (g in counts && g !== "total") (counts as Record<string, number>)[g]++;
     const st = s.plan && typeof s.plan === "object" ? String(s.plan.state) : "";
     if (st in plans) (plans as Record<string, number>)[st]++;
     if (g === "ready") { const r = readyRow(s); if (r) rows.push(r); }
+    else if (g === "running") { const r = readyRow(s); if (r) runRows.push(r); }
   }
   counts.total = setups.length - counts.ideas - counts.done;
   const pricesOk = board.prices_ok === true;
-  for (const r of rows) {
+  for (const r of [...rows, ...runRows]) {
     const who = `${r.ticker} ${r.direction}`;
     if (r.past_stop) warns.push({ kind: "past_stop", ticker: r.ticker, direction: r.direction, text: `${who}: the price is already past Randy's stop. Read his post before doing anything with it.` });
     else if (r.past_target) warns.push({ kind: "past_target", ticker: r.ticker, direction: r.direction, text: `${who}: the price is already at or past his first target, so the idea may have played out.` });
@@ -279,7 +302,7 @@ export function diffSnap(prev: Snap, cur: Snap, max = 10): Change[] {
 
 // A key that changes when the list itself changes (a setup appears, moves group or changes status), not when a price ticks.
 export function actKey(board: Row, today: string): string {
-  const parts = objects(board.setups).map((s: Row) => `${s.id}:${s.group}:${s.status}:${s.plan && s.plan.state || ""}:${s.old === true ? "o" : ""}${s.idea === true ? "i" : ""}${s.done === true ? "d" : ""}${s.kind === "video" ? "v" : ""}`).sort();
+  const parts = objects(board.setups).map((s: Row) => `${s.id}:${s.group}:${s.status}:${s.plan && s.plan.state || ""}:${s.old === true ? "o" : ""}${s.idea === true ? "i" : ""}${s.done === true ? "d" : ""}${s.kind === "video" ? "v" : ""}${s.running ? "r" : ""}`).sort();
   return hash(`${today}|${board.settings_saved === true}|${num(board.risk_budget) != null}|${board.settings && board.settings.funded === true}|${parts.join(",")}`);
 }
 
@@ -296,6 +319,7 @@ export function actPrompt(f: ActFacts, changes: Change[] | null): { system: stri
     "- Do not tell him to act, to wait, to hold off, to skip, where to start, or what to do about any setup, including the one that is ready. Only describe what the facts show and point to the sorting rule and the steps on the page.",
     "- You may point out overlap (for example two ideas on the same index or sector, so they may move together) and any warning in the facts.",
     "- counts.old is how many setups the page has set aside in a collapsed group, because Randy has not updated them in two weeks or his own latest note reads as over. The other counts leave them out. Do not guess why he stopped, and do not call them dead or safe to ignore.",
+    "- counts.running is how many setups Randy is already in: he has marked a target hit, or the price has moved well past his entry. The page shows them in their own group, apart from the ones ready to plan, and counts.ready leaves them out. You may say so in one plain clause. Do not say whether to join them, add to them, or leave them, and do not describe how far they have run.",
     "- counts.video is how many setups Randy has not filed on his site yet but calls an active trade, or offers an objective entry, in one of his videos or comments. They are listed, tagged as from his video or comment, and included in counts.total and in the group counts. You may say so in one plain clause.",
     "- counts.ideas is how many things Randy only mentioned in passing, a view in a video, a comment or his weekly idea list that is not a trade he filed or called. Act does not list them and counts.total does not include them. You may say in one plain clause that they are left out, but do not call them bad, weak or unofficial, and do not say he does not mean them.",
     "- counts.done is how many trades Randy has moved to Completed Trades on his site, meaning the trade is over. Act does not list them and counts.total does not include them. You may say so in one plain clause. Do not say how they ended.",
@@ -304,7 +328,7 @@ export function actPrompt(f: ActFacts, changes: Change[] | null): { system: stri
     'Reply with JSON only, no other text: {"headline": string, "read": string, "unstick": string, "watch": string[]}',
     "Never put a double quote character inside any of the strings (use single quotes instead, like 'set aside'). The reply must parse as JSON.",
     "headline: one sentence under 140 characters: how many setups Randy has open (counts.total) and how few of the recent ones are ready to turn into an order as he gave them.",
-    "read: two or three sentences on what stands out in the facts (the groups, any overlap, any warning). If counts.old is more than zero, say in plain words how many are set aside as older. If counts.video is more than zero you may say in one clause how many come from his videos or comments and are not filed on his site yet. If counts.ideas or counts.done is more than zero, you may add in one clause how many other things are left out of the count (mentioned in passing, or moved to Completed Trades).",
+    "read: two or three sentences on what stands out in the facts (the groups, any overlap, any warning). If counts.running is more than zero, say in plain words how many are trades Randy is already in, kept apart from the ones ready to plan. If counts.old is more than zero, say in plain words how many are set aside as older. If counts.video is more than zero you may say in one clause how many come from his videos or comments and are not filed on his site yet. If counts.ideas or counts.done is more than zero, you may add in one clause how many other things are left out of the count (mentioned in passing, or moved to Completed Trades).",
     "unstick: one or two sentences that make the list feel smaller, using counts only: he does not need to compare everything, and the page has a sorting rule and steps for him. Do not say where to start, do not name a setup, do not describe his next move or what to do with any setup; the steps on the page do that.",
     "watch: zero to three short cautions taken from the warnings in the facts. Empty list if there are none.",
   ].join("\n");
@@ -337,7 +361,7 @@ export function cleanRead(o: Json | null): Read | null {
 export function fallbackRead(f: ActFacts): Read {
   const c = f.counts, n = f.ready_total;
   const headline = c.total === 0 ? "Randy has no open setups right now." : `Randy has ${c.total} open setup${c.total === 1 ? "" : "s"}. ${n === 0 ? "None can be ordered exactly as he gave it" : n === 1 ? "One can be ordered exactly as he gave it" : `${n} can be ordered exactly as he gave them`}.`;
-  const more = [c.estimate && `${c.estimate} need an estimated stop`, c.etf && `${c.etf} can be placed as an ETF`, c.needs && `${c.needs} need levels from you`, c.old && `${c.old} are set aside as older (Randy hasn't updated them in two weeks, or his note reads as over)`].filter(Boolean) as string[];
+  const more = [c.estimate && `${c.estimate} need an estimated stop`, c.etf && `${c.etf} can be placed as an ETF`, c.needs && `${c.needs} need levels from you`, c.running && `${c.running} ${c.running === 1 ? "is a trade" : "are trades"} Randy is already in (kept apart from the ones to plan)`, c.old && `${c.old} are set aside as older (Randy hasn't updated them in two weeks, or his note reads as over)`].filter(Boolean) as string[];
   return {
     headline, ai: false,
     read: [more.length ? `The rest: ${more.join(", ")}.` : "", c.blocked ? `${c.blocked} can't be placed in this account.` : "",

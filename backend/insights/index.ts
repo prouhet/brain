@@ -1,4 +1,4 @@
-// STUDIO STRONG OPEN BRAIN — Insights v1.8
+// STUDIO STRONG OPEN BRAIN — Insights v1.9
 // The AI read on two pages: "Today's read" on act.html and "Your briefing" on gems.html.
 //   POST ?key=BRIEF_PAGE_KEY   body: { action, ... }     (verify_jwt false, CORS *)
 //   act   { narrate?, refresh? } → the shortlist, three sorting rules, a step plan and what changed, all worked out in code from rsotc-act's
@@ -9,6 +9,8 @@
 //         idea list, not a trade he has filed or called; rsotc_act_extras says which kind each setup is) are left out altogether: not listed and
 //         not in counts.total (counts.ideas says how many). A setup he calls a live trade, or offers an objective entry on, in a video or a comment but has not filed on
 //         his site yet stays in (kind "video", counts.video says how many) and the read says so in one clause. Nothing is deleted.
+//         A ready setup Randy is already in (a target hit, or the price 3% or more past his entry) is counted apart (counts.running), kept out of the shortlists,
+//         and its reward vs. risk is measured from the price once it is past his entry.
 //   gems  { cands[], refresh? } → a briefing on the Hacker News posts the page is showing: what he is looking at, a woven synopsis, the
 //         points worth knowing, and links to the posts worth opening in full. Links and titles come from the posts, never from the model.
 // Nothing here changes a task, a setup, a plan or a saved post. State: brief_state rows `insight:act` and `insight:gems` (service role only).
