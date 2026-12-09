@@ -317,6 +317,22 @@
   .read .vh { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   .read .rfoot { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin-top:14px; }
   .read .rfoot p { flex:1 1 260px; margin:0; }
+  /* Randy's latest: says whether this page is up to date with him, and what he went over */
+  .pulse { margin-top:12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:4px 12px; font-size:13.5px; }
+  .pulse.late { background:var(--warn-dim); border-color:var(--line2); }
+  .pulse summary { cursor:pointer; list-style:none; min-height:44px; padding:6px 0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+  .pulse summary::-webkit-details-marker { display:none; }
+  .pulse .p1 { font-weight:600; overflow-wrap:anywhere; }
+  .pulse .p2 { color:var(--dim); font-size:12.5px; }
+  .pulse .p3 { color:var(--warn); font-size:12.5px; font-weight:600; }
+  .pulse .plist { list-style:none; padding:0; margin:4px 0 0; display:flex; flex-direction:column; gap:12px; }
+  .pulse .ptitle { font-weight:600; overflow-wrap:anywhere; }
+  .pulse a.ptitle { color:var(--text); }
+  .pulse .pwhen { color:var(--faint); font-size:12.5px; }
+  .pulse .ptks { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+  .pulse .ptk { font:inherit; font-size:12px; padding:2px 9px; border-radius:999px; border:1px dashed var(--line2); color:var(--faint); background:transparent; }
+  .pulse button.ptk.on { border:1px solid var(--teal); color:var(--teal); font-weight:700; cursor:pointer; min-height:28px; }
+  .pulse .pnote { font-size:12.5px; color:var(--faint); margin:10px 0 8px; }
 </style>
 </head>
 <body>
@@ -348,6 +364,7 @@
     </div>
 
     <section id="panel-setups" role="tabpanel" aria-labelledby="tab-setups">
+      <div id="pulseCard"></div>
       <div id="readCard"></div>
       <div class="stats" id="setupStats"></div>
       <div class="search"><input type="search" id="setupQ" placeholder="Filter by ticker" aria-label="Filter setups by ticker" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
@@ -505,7 +522,7 @@ async function api(action, body = {}, timeout = 45000, url = FN) {
     throw new ApiError(e && e.name === "AbortError" ? "That took too long. Try again." : "Couldn't reach the server. Check your connection and try again.", 0);
   } finally { clearTimeout(timer); }
   let data = null; try { data = await res.json(); } catch (e) {}
-  if (res.status === 401) { if (url !== INSIGHTS) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional read never signs you out
+  if (res.status === 401) { if (url !== INSIGHTS && url !== PULSE) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional read and the feed strip never sign you out
   if (!res.ok || !data || data.error) throw new ApiError((data && data.error) || `Something went wrong (${res.status}).`, res.status, data);
   return data;
 }
@@ -596,7 +613,58 @@ async function loadBoard() {
   catch (e) { if (e.status === 401) return; S.boardErr = e.message; }
   finally { S.boardLoading = false; }
   renderSetups(); renderTabCounts();
-  loadExtras(); loadEtf(); loadRead();
+  loadExtras(); loadEtf(); loadRead(); loadPulse();
+}
+
+// ── Randy's latest. Says whether this page is up to date with him, so a quiet day doesn't look like a broken page: his newest post, when
+//    the 30-minute feed check last ran, anything of his still waiting to be read, and the posts of the last few days with the tickers he
+//    tagged on each. A ticker that is a setup on this page is filled (tap it to filter); one he only tagged is dashed, because Act lists
+//    just the trades he gives an entry for. Read-only; if it fails the card simply isn't shown.
+const PULSE = FN.replace(/rsotc-act$/, "rsotc-pulse");
+let pulseSeq = 0;
+function ctParts(iso) {
+  const d = new Date(iso); if (isNaN(d)) return null;
+  const f = (o) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", ...o }).format(d);
+  return { day: `${f({ weekday: "short" })} ${f({ month: "short", day: "numeric" })}`, time: `${f({ hour: "numeric", minute: "2-digit" })} CT` };
+}
+const ctWhen = (iso) => { const p = ctParts(iso); return p ? `${p.day}, ${p.time}` : ""; };
+async function loadPulse() {
+  const seq = ++pulseSeq;
+  try { const d = await api("pulse", { days: 5 }, 15000, PULSE); if (seq !== pulseSeq) return; S.pulse = d.pulse || null; }
+  catch (e) { if (seq !== pulseSeq) return; S.pulse = null; }
+  renderPulse();
+}
+function renderPulse() {
+  const box = $("#pulseCard"); if (!box) return; clear(box);
+  const p = S.pulse; if (!p || !p.newest_post || !ctParts(p.newest_post.published_at)) return;
+  const today = centralDay(new Date().toISOString());
+  const n = p.newest_post, fresh = centralDay(n.published_at) === today;
+  const waiting = p.waiting || {}, waitN = (waiting.posts || 0) + (waiting.comments || 0);
+  const mine = new Set(((S.board && S.board.setups) || []).map((s) => String(s.ticker).toUpperCase()));
+  const late = !!p.check_overdue || waitN > 0;
+  const head = fresh ? `Randy posted today: ${n.title}` : `No new post from Randy yet today. His newest is ${ctWhen(n.published_at)}: ${n.title}`;
+  const sub = [];
+  if (p.last_feed_check) sub.push(`Feed last checked ${ctParts(p.last_feed_check).time}, every 30 minutes`);
+  if (p.setups_updated_at) sub.push(`setups last changed ${ctWhen(p.setups_updated_at)}`);
+  const sum = h("summary", null, h("span", { class: "p1" }, head), sub.length ? h("span", { class: "p2" }, sub.join(" · ") + ". Tap for what he went over.") : null);
+  if (p.check_overdue) sum.append(h("span", { class: "p3" }, `The feed check is behind${p.last_feed_check ? " (last ran " + ctWhen(p.last_feed_check) + ")" : ""}, so this page may be missing his newest posts.`));
+  if (waitN > 0) sum.append(h("span", { class: "p3" }, `${plural(waitN, "new item")} from Randy ${waitN === 1 ? "hasn't" : "haven't"} been read for setups yet. That happens hourly on weekdays, 7:50 AM to 2:50 PM CT.`));
+  const list = h("ul", { class: "plist" });
+  for (const post of p.posts || []) {
+    const tks = h("div", { class: "ptks" });
+    for (const t of post.tickers || []) {
+      if (mine.has(String(t).toUpperCase())) tks.append(h("button", { type: "button", class: "ptk on", title: `Show ${t} below`, onclick: () => { const q = $("#setupQ"); q.value = t; S.q = t; renderSetups(); q.scrollIntoView({ block: "center", behavior: "smooth" }); } }, t));
+      else tks.append(h("span", { class: "ptk", title: "He tagged it, but gave no entry, so it isn't a setup" }, t));
+    }
+    const href = safeUrl(post.link);
+    list.append(h("li", null,
+      href ? h("a", { class: "ptitle", href, target: "_blank", rel: "noopener" }, post.title) : h("span", { class: "ptitle" }, post.title),
+      h("div", { class: "pwhen" }, ctWhen(post.published_at) + (post.video ? " · video" : "") + (post.read ? "" : " · not read yet")),
+      (post.tickers || []).length ? tks : null));
+  }
+  const body = !(p.posts || []).length ? h("p", { class: "pnote" }, "No posts in the last five days.")
+    : h("div", null, list, h("p", { class: "pnote" }, "Filled tickers are setups on this page; tap one to filter. Dashed ones he tagged but gave no entry for, so they aren't setups. Act lists only the trades he gives an entry for."));
+  box.append(h("details", { class: "pulse" + (late ? " late" : "") }, sum, body));
 }
 
 // ── Today's read. The short lists, the step plan and "what changed" are worked out on the server, in plain code, from the same board this
