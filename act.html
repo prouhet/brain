@@ -53,7 +53,7 @@
   .btn.link { background:none; border:0; color:var(--teal); padding:6px 4px; min-height:36px; font-weight:500; }
   .btn.link.warn { color:var(--warn); }
   .btn[disabled] { opacity:.55; cursor:default; filter:none; }
-  input[type=text], input[type=number], input[type=search], select, textarea {
+  input[type=text], input[type=number], input[type=search], input[type=date], select, textarea {
     background:var(--surface2); border:1px solid var(--line2); border-radius:10px; padding:9px 11px; min-height:44px; width:100%; min-width:0; font-size:16px; color:var(--text);
   }
   textarea { resize:vertical; min-height:70px; line-height:1.4; }
@@ -333,6 +333,42 @@
   .pulse .ptk { font:inherit; font-size:12px; padding:2px 9px; border-radius:999px; border:1px dashed var(--line2); color:var(--faint); background:transparent; }
   .pulse button.ptk.on { border:1px solid var(--teal); color:var(--teal); font-weight:700; cursor:pointer; min-height:28px; }
   .pulse .pnote { font-size:12.5px; color:var(--faint); margin:10px 0 8px; }
+
+  /* Simple view: what to look at, in a few plain buckets. Everything is one tap away. */
+  .viewbar { margin:12px 0 2px; }
+  .viewbar .seg button { padding:8px 16px; }
+  #panel-setups.simple #readCard { display:none; }
+  .simple-sum { font-size:14px; margin:12px 0 0; font-variant-numeric:tabular-nums; color:var(--dim); }
+  .simple-sum b { color:var(--text); font-weight:700; }
+  .setup.sm .where { display:block; font-size:14px; margin-top:6px; overflow-wrap:anywhere; }
+  .setup.sm .where.near { color:var(--gain); font-weight:600; }
+  .setup.sm .lv3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 10px; margin-top:8px; }
+  .setup.sm .lv3 .k { display:block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); }
+  .setup.sm .lv3 .v { display:block; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .setup.sm .lv3 .v.na { color:var(--faint); font-weight:500; font-size:14px; }
+  .setup.sm .sub1 { display:block; font-size:13px; color:var(--dim); margin-top:7px; overflow-wrap:anywhere; }
+  .setup.sm .go { display:block; font-size:13px; font-weight:600; color:var(--teal); margin-top:8px; }
+  .hiddenline { font-size:12.5px; color:var(--faint); margin:16px 0 0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; }
+  .hiddenline .btn.link { padding:0 4px; min-height:36px; }
+
+  /* As an option: a call for Randy's long, a put for his short. Arithmetic on numbers you type; payoffs at expiry only. */
+  .opt { margin-top:18px; border:1px solid var(--line2); border-radius:10px; background:var(--surface); }
+  .opt > summary { cursor:pointer; list-style:none; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:12px 14px; min-height:44px; font-weight:700; font-size:15px; }
+  .opt > summary::-webkit-details-marker { display:none; }
+  .opt > summary::before { content:"›"; display:inline-block; color:var(--faint); transition:transform .15s; }
+  .opt[open] > summary::before { transform:rotate(90deg); }
+  .opt > summary small { flex:1 1 100%; font-weight:400; color:var(--faint); font-size:12.5px; }
+  .opt .obody { padding:0 14px 14px; display:grid; gap:12px; }
+  .opt .ogrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .opt .osrc { font-size:13.5px; overflow-wrap:anywhere; }
+  .opt .orow { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; padding:8px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .opt .orow:last-child { border-bottom:0; }
+  .opt .orow b { min-width:96px; font-weight:600; }
+  .opt .orow .tot { margin-left:auto; font-weight:600; }
+  .opt .orow small { flex:1 1 100%; color:var(--dim); font-size:12.5px; overflow-wrap:anywhere; }
+  .opt .ofine { font-size:12.5px; color:var(--faint); overflow-wrap:anywhere; }
+  .opt .oem { font-size:13.5px; padding:9px 12px; border-radius:8px; background:var(--teal-dim); overflow-wrap:anywhere; }
+  @media (prefers-reduced-motion: reduce) { .opt > summary::before { transition:none; } }
 </style>
 </head>
 <body>
@@ -419,6 +455,8 @@
           <li>Shorts, and ideas on a futures contract or an index, can be taken as an ETF you buy: SQQQ, QID or PSQ for a QQQ short, SCO for a crude short, SOXS or SSG for a SOXX short, a bear fund for a single stock. Buying one is an ordinary long order, so it needs no margin account. Pick one under "Take it as" in the setup.</li>
           <li>For an ETF, Randy's levels are converted with today's two prices: the fund's level is its price × (1 + its multiple × the underlying's percent change from now to Randy's level). That is a straight-line estimate. They are marked as estimates, appear only as buttons you tap, and are never filled in for you. Inverse and leveraged funds reset every day, so over more than a day they can drift well away from their multiple. Where a fund doesn't follow its underlying in a straight line (the VIX funds) or is only a basket the idea belongs to, the levels aren't converted and you enter your own.</li>
           <li>An ETF plan stays tied to Randy's setup, so what he changes still shows. When it fills, the trade goes into your open trades under the ETF's own ticker, not as a copy of his setup.</li>
+          <li>As an option: a single stock can be taken as a call you buy (Randy long) or a put you buy (Randy short). You type the strike, expiry, premium and IV from your Schwab chain; this page has no option prices. Contracts = your risk number ÷ (premium × 100), rounded down, because one contract is 100 shares. A bought option is paid in full, so what you pay is the most you can lose. Break-even at expiry is the strike plus the premium for a call, the strike minus the premium for a put. The payoffs are at expiry only. The expected move is the price × IV × √(days ÷ 365): the one-standard-deviation move that IV implies, which is a model, not a forecast.</li>
+          <li>The Simple view groups the same setups into a few plain buckets and hides the old and can't-place ones behind a count. "Near" only means the price is within 2% of Randy's entry. It doesn't rank one over another or pick one. "Everything" is the full list with its sorts.</li>
         </ul>
       </details>
     </section>
@@ -486,6 +524,7 @@ const PREF_KEY = "act-prefs";
 const P = (() => { try { return { tab: "setups", ...JSON.parse(localStorage.getItem(PREF_KEY) || "{}") }; } catch (e) { return { tab: "setups" }; } })();
 if (!["setups", "plans", "account"].includes(P.tab)) P.tab = "setups";
 if (!["ticker", "closest", "reward", "stop"].includes(P.sort)) P.sort = "ticker";
+if (!["simple", "full"].includes(P.view)) P.view = "simple";
 const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(P)); } catch (e) {} };
 
 // ── Page key. Never in this page's code: from the link once, then this browser's storage (shared with the other pages).
@@ -533,7 +572,7 @@ const S = {
   board: null, boardErr: "", boardLoading: false, extras: null, extrasErr: false, etf: null, etfErr: false,
   plans: null, plansErr: "", plansLoading: false, showSkipped: false,
   settings: null, riskBudget: null, mode: "planning", settingsSaved: false, settingsError: null,
-  tab: P.tab, sort: P.sort, sortFocus: false, q: "", busy: new Set(), acctDirty: false, acctSaving: false,
+  tab: P.tab, view: P.view, sort: P.sort, sortFocus: false, q: "", busy: new Set(), acctDirty: false, acctSaving: false,
 };
 
 // ── Toast
@@ -913,7 +952,7 @@ function calcOf(s) {
   const fromPrice = price != null && (long ? price > entry : price < entry), basis = fromPrice ? price : entry, risk = Math.abs(basis - stop);
   const tg = (r.targets || []).filter((t) => t && t.price != null && !t.hit && !t.potential && (long ? t.price > entry : t.price < entry)).sort((a, b) => (long ? a.price - b.price : b.price - a.price))[0];
   const reward = tg ? (long ? tg.price - basis : basis - tg.price) : null;
-  return { fromPrice, risk_pct: Math.round((risk / basis) * 1000) / 10, rr: reward == null ? null : Math.round((Math.max(reward, 0) / risk) * 10) / 10 };
+  return { fromPrice, risk, basis, risk_pct: Math.round((risk / basis) * 1000) / 10, rr: reward == null ? null : Math.round((Math.max(reward, 0) / risk) * 10) / 10 };
 }
 const groupOf = (s) => (isOld(s) ? "old" : runOf(s) ? "running" : s.group);
 
@@ -942,10 +981,96 @@ const GROUPS = [
   { key: "needs", title: "Needs your levels", sub: "Randy left something out. You can still plan it by entering the missing number yourself.", open: true },
   { key: "etf", title: "Can be placed as an ETF", sub: "Shorts and futures ideas this account can't place as Randy has them. Open one and take it as an ETF you buy (SQQQ for a QQQ short, SCO for a crude short, a bear fund for a stock short). His levels are converted to the fund as estimates.", open: true },
   { key: "old", title: "Randy hasn't updated these in 2+ weeks", sub: "Set aside so the list stays short. Nothing is deleted: open one to see his last words. A few may be here because Jev read his latest note as played out or off. That is a read of his words, never of the price.", open: false },
-  { key: "blocked", title: "Can't be placed here", sub: "No ETF stand-in for these. Shown for reference only.", open: false },
+  { key: "blocked", title: "Can't be placed here", sub: "No ETF stand-in for these. Shown for reference only. A single stock may still work as an option (a put for a short): open it and look under “As an option”.", open: false },
 ];
 const levText = (n) => (n < 0 ? "−" : "") + Math.abs(n) + "×";
 const etfList = (vs) => vs.map((v) => `${v.t} ${levText(v.lev)}`).join(" · ");
+// ── Simple view. The same setups in a few plain buckets, with only the numbers you act on. It groups and describes; it never ranks across
+//    buckets or picks one. "Near" only means the price is within NEAR_PCT percent of Randy's entry. Setups that are two weeks old, or can't be placed
+//    at all, are only counted. "Everything" is the full grouped list with its sorts. Nothing here is deleted or hidden for good.
+const NEAR_PCT = 2;
+function nextTarget(s) {
+  const long = s.direction !== "short", r = s.randy || {}, entry = r.entry;
+  if (!(entry > 0)) return null;
+  return (r.targets || []).filter((t) => t && t.price != null && !t.hit && !t.potential && (long ? t.price > entry : t.price < entry)).sort((a, b) => (long ? a.price - b.price : b.price - a.price))[0] || null;
+}
+function runWords(run) {
+  return `Randy is already in this${run.hits.length ? ": " + (run.hits.length > 1 ? run.hits.slice(0, -1).join(", ") + " and " + run.hits[run.hits.length - 1] : run.hits[0]) + " hit" : ""}.${run.past != null && run.past > 0 ? ` The price is ${run.past.toFixed(1)}% past his entry.` : ""}`;
+}
+// Whole shares from your risk number, the same two rules as "How the numbers work". The server's number in the setup is the one that counts.
+function sharesAbout(s) {
+  const cc = calcOf(s); if (!cc || !(S.riskBudget > 0) || !(cc.risk > 0)) return null;
+  let n = Math.floor(S.riskBudget / cc.risk);
+  const acct = S.settings && Number(S.settings.account_size);
+  if (acct > 0 && cc.basis > 0) n = Math.min(n, Math.floor(acct / cc.basis));
+  return Math.max(n, 0);
+}
+function entryGap(s) { const t = s.pct && s.pct.to_entry; return s.price != null && s.randy.entry != null && t != null ? Math.abs(t) : null; }
+function whereWords(s) {
+  const t = s.pct && s.pct.to_entry;
+  if (s.randy.entry == null) return "Randy hasn't given an entry.";
+  if (s.price == null || t == null) return "No price right now.";
+  const d = Math.abs(t);
+  return d < 0.05 ? `The price, ${px(s.price)}, is at his entry.` : `The price, ${px(s.price)}, is ${d.toFixed(1)}% ${t > 0 ? "below" : "above"} his entry.`;
+}
+function viewBar() {
+  const pick = (k) => { S.view = k; P.view = k; savePrefs(); renderSetups(); const b = $("#viewBar [aria-pressed=true]"); if (b) b.focus(); };
+  return h("div", { class: "viewbar", id: "viewBar" }, h("div", { class: "seg", role: "group", "aria-label": "How much to show" },
+    h("button", { type: "button", "aria-pressed": String(S.view === "simple"), onclick: () => pick("simple") }, "Simple"),
+    h("button", { type: "button", "aria-pressed": String(S.view !== "simple"), onclick: () => pick("full") }, "Everything")));
+}
+function simpleCard(s, kind) {
+  const r = s.randy, grp = groupOf(s), cc = calcOf(s), nt = nextTarget(s), run = grp === "running" ? runOf(s) : null, age = ageOf(s);
+  const est = r.stop == null && grp === "estimate" && s.est && s.est.pct ? s.est.pct : null;
+  const cell = (k, v, dim) => h("span", null, h("span", { class: "k" }, k), v != null ? h("span", { class: "v num" + (dim ? " na" : "") }, v) : h("span", { class: "v na" }, "Not given"));
+  const n = grp === "ready" || grp === "running" ? sharesAbout(s) : null;
+  const bits = [];
+  if (n != null) bits.push(n > 0 ? `About ${plural(n, "share")} from your risk number` : "Your risk number is too small for one share at his stop");
+  if (cc && cc.rr != null) bits.push(`his first target pays ${cc.rr.toFixed(1)}× the risk`);
+  let note = "";
+  if (run) note = runWords(run);
+  else if (grp === "estimate") note = "Randy gave no stop. Open it to use an estimate (marked as one) or your own.";
+  else if (grp === "needs") note = s.missing.length ? `Randy hasn't given: ${s.missing.join(", ")}.` : "";
+  else if (grp === "etf") note = `Can't be placed as Randy has it. Take it as ${etfList(s.vehicles || [])} instead.`;
+  else if (grp === "blocked") note = `${s.placeable.blockers[0] || "Can't be placed here."} An option may still work: open it and look under “As an option”.`;
+  return h("button", { type: "button", class: "setup sm", data: { id: s.id, ticker: s.ticker }, "aria-label": `${s.ticker} ${dirWord(s.direction)}. Open` },
+    h("span", { class: "l1" }, h("span", { class: "tk" }, s.ticker), h("span", { class: "pill " + dirWord(s.direction) }, dirWord(s.direction)), s.plan ? h("span", { class: "pill st" }, STATE_LABEL[s.plan.state] || "Plan") : null),
+    run ? null : h("span", { class: "where" + (kind === "near" ? " near" : "") }, whereWords(s)),
+    h("span", { class: "lv3" }, cell("Entry", r.entry != null ? px(r.entry) : null), cell("Stop", r.stop != null ? px(r.stop) : est ? "Est. " + px(est.price) : null, !!est), cell(nt ? nt.label || "Target" : "Target", nt ? px(nt.price) : null)),
+    bits.length ? h("span", { class: "sub1" }, bits.join(" · ") + ".") : null,
+    note ? h("span", { class: "l3" + (run ? " run" : "") }, note) : null,
+    age != null ? h("span", { class: "upd" + (age >= OLD_DAYS ? " stale" : "") }, "Randy updated " + agoText(age)) : null,
+    h("span", { class: "go" }, "Open ›"));
+}
+function renderSimple(list, all) {
+  const B = { near: [], wait: [], need: [], run: [] }; let plans = 0, oldN = 0, blockedN = 0;
+  for (const s of all) {
+    const g = groupOf(s);
+    if (g === "plan") plans++;
+    else if (g === "ready") { const d = entryGap(s); (d != null && d <= NEAR_PCT ? B.near : B.wait).push(s); }
+    else if (g === "estimate" || g === "needs" || g === "etf") B.need.push(s);
+    else if (g === "blocked") { if (s.instrument === "equity") B.need.push(s); else blockedN++; }
+    else if (g === "running") B.run.push(s);
+    else if (g === "old") oldN++;
+  }
+  const byTicker = (a, b) => a.ticker.localeCompare(b.ticker) || a.direction.localeCompare(b.direction);
+  const byGap = (a, b) => ((entryGap(a) ?? 1e9) - (entryGap(b) ?? 1e9)) || byTicker(a, b);
+  B.near.sort(byGap); B.wait.sort(byGap); B.need.sort(byTicker); B.run.sort(byTicker);
+  const shown = B.near.length + B.wait.length + B.need.length + B.run.length;
+  if (plans) list.append(h("div", { class: "banner info", id: "planLine" }, h("span", null, `You have a plan on ${plural(plans, "setup")}.`), h("button", { type: "button", class: "btn sm ghost", onclick: () => setTab("plans") }, "My plans")));
+  if (shown) list.append(h("p", { class: "simple-sum", id: "simpleSum" }, h("b", null, String(B.near.length)), " near his entry · ", h("b", null, String(B.wait.length)), " waiting for the price · ", h("b", null, String(B.need.length)), " need something first", B.run.length ? ` · ${B.run.length} already running` : ""));
+  else list.append(h("div", { class: "empty" }, h("p", null, "Nothing fresh to look at right now.")));
+  const sect = (key, title, sub, rows, open) => rows.length ? h("details", { class: "grp", data: { group: key, ns: "m" }, open: (S.gopen["m" + key] ?? open) || S.q.trim() ? true : null },
+    h("summary", null, h("h3", null, title), h("span", { class: "gn" }, String(rows.length))), h("p", { class: "gsub" }, sub), rows.map((s) => simpleCard(s, key))) : null;
+  list.append(
+    sect("near", "Near his entry", `The price is within ${NEAR_PCT}% of where Randy says to get in. Closest first.`, B.near, true),
+    sect("wait", "Waiting for the price", `More than ${NEAR_PCT}% from his entry. Closest first.`, B.wait, true),
+    sect("need", "Needs something first", "Randy left a level out, or it has to be taken as an ETF or an option.", B.need, true),
+    sect("run", "Already running", "Randy is in these already, so they aren't fresh entries at his level.", B.run, false));
+  const hid = [oldN && `${plural(oldN, "setup")} Randy hasn't updated in 2+ weeks`, blockedN && `${plural(blockedN, "setup")} that can't be placed here`].filter(Boolean).join(" and ");
+  if (hid) list.append(h("p", { class: "hiddenline", id: "hiddenLine" }, `${hid} ${oldN + blockedN === 1 ? "is" : "are"} left out of this view.`, h("button", { type: "button", class: "btn link", onclick: () => { S.view = "full"; P.view = "full"; savePrefs(); renderSetups(); } }, "Show everything")));
+}
+
 function setupCard(s) {
   const bits = [];
   if (s.price != null) bits.push(h("span", { class: "num" }, "Now " + px(s.price)));
@@ -977,21 +1102,23 @@ function setupCard(s) {
 }
 function renderSetups() {
   const stats = clear($("#setupStats")), list = clear($("#setupList"));
+  $("#panel-setups").classList.toggle("simple", S.view === "simple");
   if (S.boardLoading && !S.board) { list.append(h("div", { class: "loading" }, "Loading Randy's setups…", h("i"))); return; }
   if (!S.board) { list.append(h("div", { class: "errbox" }, h("span", null, S.boardErr || "Couldn't load the setups."), h("button", { type: "button", class: "btn sm", onclick: loadBoard }, "Try again"))); return; }
-  const b = S.board;
+  const b = S.board, full = S.view !== "simple";
+  list.append(viewBar());
   stats.append(h("span", { id: "priceNote" }, b.prices_ok ? b.price_note : "Prices unavailable right now. You can still type your own."),
     h("button", { type: "button", class: "btn link", id: "refreshSetups", onclick: () => { loadBoard(); loadPlans(); }, disabled: S.boardLoading }, S.boardLoading ? "Refreshing…" : "Refresh"));
   const ownSetups = mine(), left = b.setups.length - ownSetups.length;
   const ni = b.setups.filter(isIdea).length, nd = b.setups.filter(isDone).length;
-  if (left) stats.append(h("span", { id: "splitNote" }, [
+  if (full && left) stats.append(h("span", { id: "splitNote" }, [
     ni && `${ni} ${ni === 1 ? "thing" : "things"} Randy only mentioned in passing (a view in a video, a comment or his weekly list, not a trade he has filed or called)`,
     nd && `${nd} ${nd === 1 ? "trade" : "trades"} he has moved to Completed Trades on his site`,
   ].filter(Boolean).join(" and ") + ` ${left === 1 ? "isn't" : "aren't"} listed or counted here. Nothing is deleted.`));
   const vs = b.setups.map(rtOf).filter((r) => !!r && r.kind === "video"), nv = vs.length, nvc = vs.filter(viaComment).length;
   const vsrc = nvc === 0 ? "his videos" : nvc === nv ? "his comments" : "his videos or comments";
-  if (nv) stats.append(h("span", { id: "videoNote" }, `${nv} ${nv === 1 ? "setup is" : "setups are"} from ${vsrc}: he calls ${nv === 1 ? "it" : "them"} a live trade or offers an entry there, but ${nv === 1 ? "it isn't" : "they aren't"} filed on his site yet.`));
-  if (S.extrasErr && !S.extras) stats.append(h("span", { id: "extrasNote" }, "Price lines and dates are unavailable right now."));
+  if (full && nv) stats.append(h("span", { id: "videoNote" }, `${nv} ${nv === 1 ? "setup is" : "setups are"} from ${vsrc}: he calls ${nv === 1 ? "it" : "them"} a live trade or offers an entry there, but ${nv === 1 ? "it isn't" : "they aren't"} filed on his site yet.`));
+  if (full && S.extrasErr && !S.extras) stats.append(h("span", { id: "extrasNote" }, "Price lines and dates are unavailable right now."));
   if (S.boardErr) list.append(h("div", { class: "errbox" }, h("span", null, "Couldn't refresh: " + S.boardErr)));
   if (!S.settingsSaved || S.riskBudget == null) {
     list.append(h("div", { class: "banner info", id: "needAcct" }, h("span", null, h("b", null, "Set your risk number first. "), "Tell the page your account size and the most you're willing to lose on one trade. Until then it shows Randy's levels but no share counts."),
@@ -999,7 +1126,7 @@ function renderSetups() {
   }
   const q = S.q.trim().toUpperCase();
   const all = ownSetups.filter((s) => !q || s.ticker.includes(q));
-  if (ownSetups.length) {
+  if (full && ownSetups.length) {
     const cur = SORTS.find((x) => x.key === S.sort) || SORTS[0];
     list.append(h("div", { class: "sortrow", id: "sortRow" },
       h("span", { class: "sl", id: "sortLbl" }, "Sort each group"),
@@ -1011,6 +1138,7 @@ function renderSetups() {
     const hid = q ? b.setups.filter((s) => (isIdea(s) || isDone(s)) && s.ticker.includes(q)) : [];
     list.append(h("div", { class: "empty" }, h("p", null, !hid.length ? `No setup matches "${S.q.trim()}".` : hid.every(isDone) ? `Randy has moved "${S.q.trim()}" to Completed Trades, so it isn't listed here.` : `Randy only mentioned "${S.q.trim()}" in passing, so it isn't listed here.`))); return;
   }
+  if (!full) { renderSimple(list, all); return; }
   for (const g of GROUPS) {
     const rows = sortRows(all.filter((s) => groupOf(s) === g.key));
     if (!rows.length) continue;
@@ -1117,6 +1245,104 @@ async function pickVehicle(t) {
   finally { F.switching = false; const r2 = $("#takeAs"); if (r2) r2.classList.remove("busy"); }
 }
 
+// ═══ As an option ═════════════════════════════════════════════
+// Randy's long taken as a call, his short as a put you BUY. All of it is arithmetic on numbers you type from your Schwab chain (strike, expiry,
+// premium, IV) and on Randy's own levels. This page has no option prices, never places an order and isn't advice. A bought option is paid in full,
+// so the most you can lose is what you pay. Payoffs are at expiry only: before then the price also moves with time and implied volatility.
+const OPT = {};   // what you typed, per setup, kept while this page stays open
+const optPayoff = (call, K, prem, P) => (call ? Math.max(P - K, 0) : Math.max(K - P, 0)) - prem;
+function optLevels(s) {
+  const long = s.direction !== "short", r = s.randy || {}, base = r.entry != null ? r.entry : s.price, out = [];
+  if (r.stop != null) out.push({ label: "Randy's stop", price: r.stop, kind: "stop" });
+  for (const t of r.targets || []) if (t && t.price != null && !t.hit && base != null && (long ? t.price > base : t.price < base)) out.push({ label: t.label || "Target", price: t.price, kind: "target", maybe: !!t.potential });
+  return out;
+}
+function optCalc(o) {
+  const out = { errors: [], warns: [], rows: [] }, { call, strike: K, prem, price } = o;
+  if (!(K > 0) || !(prem > 0)) { out.need = true; return out; }
+  out.cost1 = prem * 100;
+  let n = null;
+  if (o.budget > 0) { n = Math.floor(o.budget / out.cost1); if (o.acct > 0) n = Math.min(n, Math.floor(o.acct / out.cost1)); }
+  out.contracts = n; out.m = n > 0 ? n : 1; out.cost = out.cost1 * out.m;
+  out.be = call ? K + prem : K - prem;
+  out.bePct = price > 0 ? ((out.be - price) / price) * 100 : null;
+  let days = null; const d = o.expiry ? ymd(o.expiry) : null;
+  if (o.expiry && !d) out.errors.push("Pick the expiry date.");
+  if (d) { const t = new Date(); days = Math.round((d - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); if (days < 0) out.errors.push("That expiry is in the past."); }
+  out.days = days;
+  if (o.iv != null && !Number.isNaN(o.iv)) {
+    if (o.iv > 0 && o.iv < 3) out.warns.push("IV is a percent: type 35 for 35%, not 0.35.");
+    else if (o.iv >= 3 && days != null && days >= 0 && price > 0) { out.emPct = o.iv * Math.sqrt(Math.max(days, 1) / 365); out.emUsd = (price * out.emPct) / 100; }
+  }
+  if (price > 0 && prem >= price) out.warns.push("The premium is as much as the stock price. Check it's per share, like 2.35, not per contract.");
+  if (days === 0) out.warns.push("This expires today.");
+  for (const l of o.levels) {
+    const per = optPayoff(call, K, prem, l.price) * 100, move = price > 0 ? ((l.price - price) / price) * 100 : null;
+    out.rows.push({ ...l, per, total: per * out.m, move, mult: out.emPct && move != null ? Math.abs(move) / out.emPct : null, worthless: call ? l.price <= K : l.price >= K });
+  }
+  out.beMult = out.emPct && out.bePct != null ? Math.abs(out.bePct) / out.emPct : null;
+  return out;
+}
+function optionBox(s, open) {
+  if (s.via || s.instrument !== "equity" || !/^[A-Z]{1,5}$/.test(s.ticker || "")) return null;
+  const call = s.direction !== "short", word = call ? "call" : "put", r = s.randy, price = s.price != null ? s.price : r.entry;
+  const saved = OPT[s.id] || (OPT[s.id] = { strike: "", expiry: "", prem: "", iv: "" });
+  const strike = h("input", { type: "text", inputmode: "decimal", id: "oStrike", value: saved.strike, placeholder: "e.g. 95", autocomplete: "off" });
+  const expiry = h("input", { type: "date", id: "oExpiry", value: saved.expiry });
+  const prem = h("input", { type: "text", inputmode: "decimal", id: "oPrem", value: saved.prem, placeholder: "e.g. 2.35", autocomplete: "off" });
+  const iv = h("input", { type: "text", inputmode: "decimal", id: "oIv", value: saved.iv, placeholder: "e.g. 35", autocomplete: "off" });
+  const res = h("div", { id: "optRes", "aria-live": "polite" });
+  const lv = optLevels(s), levText2 = [r.entry != null ? "Entry " + px(r.entry) : null, ...lv.map((l) => `${l.kind === "stop" ? "Stop" : l.label} ${px(l.price)}`)].filter(Boolean).join(" · ");
+  let lastText = "";
+  function render() {
+    Object.assign(saved, { strike: strike.value, expiry: expiry.value, prem: prem.value, iv: iv.value });
+    clear(res); lastText = "";
+    const k = numIn(strike.value), p = numIn(prem.value), ivv = numIn(iv.value);
+    if ([k, p, ivv].some((x) => Number.isNaN(x))) { res.append(h("ul", { class: "msgs err" }, h("li", null, "Type numbers only."))); return; }
+    const c = optCalc({ call, strike: k, prem: p, iv: ivv, expiry: expiry.value, price, budget: S.riskBudget, acct: S.settings && Number(S.settings.account_size) > 0 ? Number(S.settings.account_size) : null, levels: lv });
+    if (c.errors.length) res.append(h("ul", { class: "msgs err" }, c.errors.map((x) => h("li", null, x))));
+    if (c.need) { res.append(h("p", { class: "hint" }, "Type the strike and the premium to see the numbers.")); return; }
+    const n = c.contracts, m = c.m, kk = (t) => h("span", { class: "k" }, t), vv = (t, cls) => h("span", { class: "v " + (cls || "") }, t), ss = (t) => h("span", { class: "s" }, t);
+    res.append(h("div", { class: "res-grid" },
+      h("div", { id: "oN" }, kk("Contracts"), vv(n == null ? "—" : String(n)), ss(n == null ? "Set your risk number to size it" : n === 0 ? `One costs ${usd(c.cost1)}, more than your risk number` : "From your risk number")),
+      h("div", { id: "oCost" }, kk(n > 0 ? "You pay" : "One contract costs"), vv(usd(c.cost)), ss(n > 0 ? `${n} × ${usd(c.cost1)}, plus fees` : "plus fees")),
+      h("div", { id: "oMax" }, kk("Most you can lose"), vv(usd(-c.cost), "lossc"), ss("What you pay. It can't be more.")),
+      h("div", { id: "oBe" }, kk("Break-even at expiry"), vv(px(c.be)), ss(c.bePct != null ? `${pctS(c.bePct)} from the price now` : ""))));
+    if (c.warns.length) res.append(h("ul", { class: "msgs warn" }, c.warns.map((x) => h("li", null, x))));
+    if (c.emPct != null) res.append(h("p", { class: "oem", id: "oEm", style: "margin-top:10px" }, `The options market's one-standard-deviation move to ${dayShort(expiry.value)} is about ±${c.emPct.toFixed(1)}% (±${usd(c.emUsd)} on ${px(price)}), from the IV you typed. The stock finishes inside that range roughly two times in three, if the IV is right.${c.beMult != null ? ` The break-even is ${c.beMult.toFixed(1)}× that move away.` : ""}`));
+    else if (ivv != null && !c.warns.length) res.append(h("p", { class: "hint", style: "margin-top:10px" }, "Add the expiry date to see the expected move."));
+    if (c.rows.length) {
+      res.append(h("span", { class: "lbl" }, `If the stock is here at expiry${n > 0 ? ` · ${plural(m, "contract")}` : " · one contract"}`),
+        h("div", { id: "oRows" }, c.rows.map((x) => {
+          const parts = [`${usdS(x.per)} a contract`];
+          if (x.move != null) parts.push(`stock ${pctS(x.move)} from now`);
+          if (x.mult != null) parts.push(`${x.mult.toFixed(1)}× the expected move`);
+          const tail = x.worthless ? "Worth nothing at expiry: you lose what you paid." : x.per < 0 ? "Below break-even, so still a loss." : "";
+          return h("div", { class: "orow" }, h("b", null, `${x.label} ${px(x.price)}`), h("span", { class: "tot " + (x.total > 0 ? "gainc" : x.total < 0 ? "lossc" : "") }, usdS(x.total)), h("small", null, parts.join(" · ") + (x.maybe ? " · Randy marked this one as possible" : "") + (tail ? ". " + tail : "")));
+        })));
+    }
+    lastText = [`${s.ticker}: ${word} for Randy's ${dirWord(s.direction)}`, `Strike ${px(k)}${expiry.value ? ", expires " + dayShort(expiry.value) : ""}, premium ${px(p)} a share (${usd(c.cost1)} a contract)`,
+      n > 0 ? `${plural(n, "contract")}: pay ${usd(c.cost)}, most I can lose ${usd(c.cost)}` : `One contract: ${usd(c.cost1)}`, `Break-even at expiry ${px(c.be)}`,
+      ...c.rows.map((x) => `${x.label} ${px(x.price)}: ${usdS(x.total)} at expiry`)].join("\n");
+    res.append(h("div", { class: "acts" }, h("button", { type: "button", class: "btn sm ghost", id: "oCopy", onclick: () => copyText(lastText) }, "Copy these numbers")));
+  }
+  for (const el of [strike, expiry, prem, iv]) el.addEventListener("input", render);
+  const box = h("details", { class: "opt", id: "optBox", open: open ? true : null },
+    h("summary", null, "As an option", h("small", null, `Buy a ${word} instead of ${call ? "shares" : "selling short"}. Paid in full, no margin, and the most you can lose is what you pay.`)),
+    h("div", { class: "obody" },
+      h("p", { class: "osrc" }, h("a", { href: "https://optionstrat.com/ticker/" + encodeURIComponent(s.ticker), target: "_blank", rel: "noopener noreferrer", id: "oLink" }, `Open ${s.ticker} in OptionStrat ↗`),
+        h("span", { class: "hint", style: "display:block;margin-top:4px" }, `Its “Optimize an Idea” takes the direction and a target price. Randy's levels to use there: ${levText2 || "none with a price"}.`)),
+      h("p", { class: "hint" }, `For Randy's ${dirWord(s.direction)} that's a ${word}${call ? "" : " you buy. Buying a put is not selling short"}. Pick the strike and expiry on OptionStrat or your Schwab chain, then type them here with the premium (the ask you'd pay, per share).`),
+      h("div", { class: "ogrid" },
+        h("label", { class: "fld", for: "oStrike" }, "Strike", strike), h("label", { class: "fld", for: "oExpiry" }, "Expiry", expiry),
+        h("label", { class: "fld", for: "oPrem" }, "Premium, per share", prem), h("label", { class: "fld", for: "oIv" }, "IV, % (optional)", iv)),
+      h("p", { class: "hint" }, "Implied volatility (IV) is on the chain. It's part of the premium: when it's high you pay more for the same move, and it tends to fall back over time, even when the stock moves your way."),
+      res,
+      h("p", { class: "ofine" }, "Payoffs are at expiry only. Before then the option's price also moves with time and IV, so it can be worth less than these numbers even when the stock reaches Randy's level. Randy's stop is a stock price: what you can lose on a bought option is capped at what you pay, whatever the stock does, so selling early is your call. Check the live bid, ask and volume on Schwab's chain first; thin options can have wide spreads. Numbers only, nothing placed, not advice.")));
+  render();
+  return box;
+}
+
 function openSetup(s, plan, base) {
   const via = s.via || null;
   F.base = via ? (base || F.base) : s;
@@ -1148,6 +1374,7 @@ function openSetup(s, plan, base) {
   }
   if (!s.placeable.ok) {
     body.append(h("div", { class: "blocked", id: "blockedBox" }, h("b", null, via ? "This can't be placed from here." : s.vehicles && s.vehicles.length ? "This can't be placed as Randy has it." : "This can't be placed from here."), h("ul", null, s.placeable.blockers.map((x) => h("li", null, x))), !via && s.vehicles && s.vehicles.length ? h("p", { style: "margin-top:6px" }, "Pick an ETF under “Take it as” above to plan it that way.") : null));
+    const optBlocked = optionBox(s, true); if (optBlocked) body.append(optBlocked);
     foot.append(h("button", { type: "button", class: "btn grow", onclick: () => sheet.close() }, "Close"));
     if (!sheet.open) sheet.showModal(); return;
   }
@@ -1210,6 +1437,7 @@ function openSetup(s, plan, base) {
           h("label", { class: "fld", for: "fEtype" }, "Entry order type", etype))),
       h("label", { class: "fld", for: "fNote" }, "Note", note)),
     h("div", { class: "res", id: "res", "aria-live": "polite" }));
+  const optBox = optionBox(s); if (optBox) body.append(optBox);
 
   // saved target (editing)
   if (plan) {
