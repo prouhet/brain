@@ -368,6 +368,8 @@
   .opt .orow small { flex:1 1 100%; color:var(--dim); font-size:12.5px; overflow-wrap:anywhere; }
   .opt .ofine { font-size:12.5px; color:var(--faint); overflow-wrap:anywhere; }
   .opt .oem { font-size:13.5px; padding:9px 12px; border-radius:8px; background:var(--teal-dim); overflow-wrap:anywhere; }
+  .opt .ovol { display:grid; gap:8px; }
+  .opt .ovol p { margin:0; }
   @media (prefers-reduced-motion: reduce) { .opt > summary::before { transition:none; } }
 </style>
 </head>
@@ -457,6 +459,7 @@
           <li>An ETF plan stays tied to Randy's setup, so what he changes still shows. When it fills, the trade goes into your open trades under the ETF's own ticker, not as a copy of his setup.</li>
           <li>As an option: a single stock can be taken as a call you buy (Randy long) or a put you buy (Randy short). You type the strike, expiry, premium and IV from your Schwab chain; this page has no option prices. Contracts = your risk number ÷ (premium × 100), rounded down, because one contract is 100 shares. A bought option is paid in full, so what you pay is the most you can lose. Break-even at expiry is the strike plus the premium for a call, the strike minus the premium for a put. The payoffs are at expiry only. The expected move is the price × IV × √(days ÷ 365): the one-standard-deviation move that IV implies, which is a model, not a forecast.</li>
           <li>The Simple view groups the same setups into a few plain buckets and hides the old and can't-place ones behind a count. "Near" only means the price is within 2% of Randy's entry. It doesn't rank one over another or pick one. "Everything" is the full list with its sorts.</li>
+          <li>Recent movement (inside "As an option"): how much the stock has really been moving, from Yahoo's daily closes. It's the spread of its daily moves over the last 20 trading days (and the last 60), scaled to a year, so it reads on the same scale as IV. A typical day is that figure ÷ √252. It's set beside Randy's stop and the IV you type. It describes the past; it does not forecast and is not advice.</li>
         </ul>
       </details>
     </section>
@@ -561,7 +564,7 @@ async function api(action, body = {}, timeout = 45000, url = FN) {
     throw new ApiError(e && e.name === "AbortError" ? "That took too long. Try again." : "Couldn't reach the server. Check your connection and try again.", 0);
   } finally { clearTimeout(timer); }
   let data = null; try { data = await res.json(); } catch (e) {}
-  if (res.status === 401) { if (url !== INSIGHTS && url !== PULSE) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional read and the feed strip never sign you out
+  if (res.status === 401) { if (url !== INSIGHTS && url !== PULSE && url !== VOL) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional read, the feed strip and the recent-movement line never sign you out
   if (!res.ok || !data || data.error) throw new ApiError((data && data.error) || `Something went wrong (${res.status}).`, res.status, data);
   return data;
 }
@@ -710,6 +713,7 @@ function renderPulse() {
 //    page shows. A short written read is added by AI and checked there so it can't pick a setup, predict a price or quote one. It only
 //    sorts and explains: the choice is always Dave's. If any of it fails, the setups below work exactly as before.
 const INSIGHTS = FN.replace(/rsotc-act$/, "insights");
+const VOL = FN.replace(/rsotc-act$/, "rsotc-vol");
 const R = { d: null, err: "", readErr: "", loading: false, writing: false, seq: 0, rule: "closest", open: true, refocus: false };
 const timeShort = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
 async function loadRead(force) {
@@ -1283,6 +1287,34 @@ function optCalc(o) {
   out.beMult = out.emPct && out.bePct != null ? Math.abs(out.bePct) / out.emPct : null;
   return out;
 }
+// How much the stock has really been moving (the rsotc-vol function: Yahoo daily closes, % a year). Set beside Randy's stop and the IV you type.
+// Past movement only. It says nothing about where the price goes next.
+const VOLS = {}, VOLP = {};   // ticker -> { at, v } and ticker -> pending request
+function loadVol(t) {
+  const m = VOLS[t];
+  if (m && Date.now() - m.at < (m.v ? 30 * 60e3 : 60e3)) return Promise.resolve(m);
+  if (VOLP[t]) return VOLP[t];
+  VOLP[t] = api("vol", { tickers: [t] }, 15000, VOL)
+    .then((d) => { VOLS[t] = { at: Date.now(), v: (d && d.vol && d.vol[t]) || null }; })
+    .catch(() => { VOLS[t] = { at: Date.now(), v: null }; })
+    .then(() => { delete VOLP[t]; return VOLS[t]; });
+  return VOLP[t];
+}
+function volCalc(v, price, stop, iv) {
+  const out = {};
+  if (!v || !(v.rv20 > 0)) return out;
+  out.rv20 = v.rv20; out.rv60 = v.rv60 > 0 ? v.rv60 : null; out.asof = v.asof || null;
+  out.day = v.rv20 / Math.sqrt(252);   // one standard deviation of a day's move, in %: about two days in three are smaller
+  if (price > 0 && stop != null && stop > 0) { out.stopPct = (Math.abs(stop - price) / price) * 100; out.stopDays = out.stopPct / out.day; }
+  if (Number.isFinite(iv) && iv >= 3) { out.iv = iv; out.ivRatio = iv / v.rv20; out.ivWord = out.ivRatio >= 1.25 ? "above" : out.ivRatio <= 0.8 ? "below" : "near"; }
+  return out;
+}
+const VOL_WORDS = {
+  above: ["above", "The options are priced for more movement than the stock has been making. That can be news ahead, like earnings, or just a rich price."],
+  below: ["below", "The options are priced for less movement than the stock has been making lately."],
+  near: ["about the same as", "The options are priced about in line with how the stock has been moving."],
+};
+
 function optionBox(s, open) {
   if (s.via || s.instrument !== "equity" || !/^[A-Z]{1,5}$/.test(s.ticker || "")) return null;
   const call = s.direction !== "short", word = call ? "call" : "put", r = s.randy, price = s.price != null ? s.price : r.entry;
@@ -1292,10 +1324,23 @@ function optionBox(s, open) {
   const prem = h("input", { type: "text", inputmode: "decimal", id: "oPrem", value: saved.prem, placeholder: "e.g. 2.35", autocomplete: "off" });
   const iv = h("input", { type: "text", inputmode: "decimal", id: "oIv", value: saved.iv, placeholder: "e.g. 35", autocomplete: "off" });
   const res = h("div", { id: "optRes", "aria-live": "polite" });
+  const volBox = h("div", { class: "ovol", id: "optVol", "aria-live": "polite" });
   const lv = optLevels(s), levText2 = [r.entry != null ? "Entry " + px(r.entry) : null, ...lv.map((l) => `${l.kind === "stop" ? "Stop" : l.label} ${px(l.price)}`)].filter(Boolean).join(" · ");
   let lastText = "";
+  function renderVol() {
+    clear(volBox);
+    const m = VOLS[s.ticker];
+    if (!m) { volBox.append(h("p", { class: "hint" }, `Checking how much ${s.ticker} has been moving lately…`)); return; }
+    const c = volCalc(m.v, price, r.stop, numIn(iv.value));
+    if (!c.rv20) { volBox.append(h("p", { class: "hint" }, `Couldn't get ${s.ticker}'s recent movement right now, so there is nothing to set beside the IV.`)); return; }
+    volBox.append(h("p", { class: "oem", id: "vRv" }, `Lately ${s.ticker} has moved like ${c.rv20.toFixed(0)}% a year (last 20 trading days)${c.rv60 ? `, ${c.rv60.toFixed(0)}% over the last 60` : ""}. A typical day is about ±${c.day.toFixed(1)}%.`));
+    if (c.stopPct != null) volBox.append(h("p", { class: "hint", id: "vStop" }, `Randy's stop is ${c.stopPct.toFixed(1)}% from ${px(price)}, about ${c.stopDays.toFixed(1)} typical ${c.stopDays === 1 ? "day" : "days"} of movement.${c.stopDays < 1 ? " That is inside one typical day, so ordinary movement could reach it." : ""}`));
+    if (c.ivWord) volBox.append(h("p", { class: "hint", id: "vIv" }, `The IV you typed, ${c.iv}%, is ${VOL_WORDS[c.ivWord][0]} the recent movement (${c.rv20.toFixed(0)}%). ${VOL_WORDS[c.ivWord][1]}`));
+    volBox.append(h("p", { class: "hint" }, `From Yahoo's daily closes${c.asof ? " to " + dayShort(c.asof) : ""}. Past movement, not a forecast.`));
+  }
   function render() {
     Object.assign(saved, { strike: strike.value, expiry: expiry.value, prem: prem.value, iv: iv.value });
+    renderVol();
     clear(res); lastText = "";
     const k = numIn(strike.value), p = numIn(prem.value), ivv = numIn(iv.value);
     if ([k, p, ivv].some((x) => Number.isNaN(x))) { res.append(h("ul", { class: "msgs err" }, h("li", null, "Type numbers only."))); return; }
@@ -1337,9 +1382,13 @@ function optionBox(s, open) {
         h("label", { class: "fld", for: "oStrike" }, "Strike", strike), h("label", { class: "fld", for: "oExpiry" }, "Expiry", expiry),
         h("label", { class: "fld", for: "oPrem" }, "Premium, per share", prem), h("label", { class: "fld", for: "oIv" }, "IV, % (optional)", iv)),
       h("p", { class: "hint" }, "Implied volatility (IV) is on the chain. It's part of the premium: when it's high you pay more for the same move, and it tends to fall back over time, even when the stock moves your way."),
+      volBox,
       res,
       h("p", { class: "ofine" }, "Payoffs are at expiry only. Before then the option's price also moves with time and IV, so it can be worth less than these numbers even when the stock reaches Randy's level. Randy's stop is a stock price: what you can lose on a bought option is capped at what you pay, whatever the stock does, so selling early is your call. Check the live bid, ask and volume on Schwab's chain first; thin options can have wide spreads. Numbers only, nothing placed, not advice.")));
   render();
+  const askVol = () => loadVol(s.ticker).then(renderVol);
+  box.addEventListener("toggle", () => { if (box.open) askVol(); });
+  if (open) askVol();
   return box;
 }
 
