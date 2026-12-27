@@ -3,7 +3,7 @@
 // ============================================================
 // A second fictional portfolio of the five Thrift Savings Plan funds, beside the stocks-and-ETFs account.
 // The TSP's own site can't be read by this page, so the funds are followed through stand-ins:
-//   C = S&P 500 total return index (^SP500TR)      S = Vanguard Extended Market ETF (VXF)      I = iShares MSCI EAFE ETF (EFA)
+//   C = Vanguard S&P 500 ETF (VOO)      S = Vanguard Extended Market ETF (VXF)      I = Vanguard FTSE Developed Markets ETF (VEA)
 //   F = iShares Core US Aggregate Bond ETF (AGG)   G = no market price: a fixed yearly rate, set by the player (default 4%)
 // Stand-ins use dividend-adjusted closes, so they behave like the real funds, which reinvest. They are close, not exact.
 //
@@ -19,7 +19,7 @@ export const FUNDS = ["G", "F", "C", "S", "I"] as const;
 export type Fund = (typeof FUNDS)[number];
 export type Alloc = Record<Fund, number>;
 export type DayPrices = Record<string, Alloc>;
-export const PROXY: Record<Exclude<Fund, "G">, string> = { F: "AGG", C: "^SP500TR", S: "VXF", I: "EFA" };
+export const PROXY: Record<Exclude<Fund, "G">, string> = { F: "AGG", C: "VOO", S: "VXF", I: "VEA" };
 export const FUND_NAMES: Record<Fund, string> = { G: "Government Securities", F: "Fixed Income Index", C: "Common Stock Index (S&P 500)", S: "Small Cap Stock Index", I: "International Stock Index" };
 export const FREE_MOVES_PER_MONTH = 2;
 
