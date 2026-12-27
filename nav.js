@@ -1,8 +1,8 @@
 /* Studio Strong: the one top bar shared by every Brain page.
  *
- *   Morning Brief | Gems | Act | Drawer | Notes
+ *   Morning Brief | Gems | Act | Paper | Drawer | Notes
  *
- * Each page loads it as the first thing in <body>:   <script src="nav.js?v=2"></script>
+ * Each page loads it as the first thing in <body>:   <script src="nav.js?v=3"></script>
  * To add, rename or reorder a page, change PAGES below and upload this one file; every page follows.
  *
  * Keys: this file never writes the key anywhere and the key is not in this file. It only carries it:
@@ -24,6 +24,7 @@
     { id: "brief",      href: "brief.html",      label: "Morning Brief", short: "Brief" },
     { id: "gems",       href: "gems.html",       label: "Gems" },
     { id: "act",        href: "act.html",        label: "Act" },
+    { id: "paper",      href: "paper.html",      label: "Paper" },
     { id: "drawer",     href: "https://drawer.studiostrong.fit/",      label: "Drawer", external: true },
     { id: "notes",      href: "https://drawer.studiostrong.fit/notes", label: "Notes",  external: true }
   ];

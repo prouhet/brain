@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2b7d94">
+<meta name="robots" content="noindex">
+<title>Paper trading — Studio Strong</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal:#2b7d94; --teal-strong:#1f6376; --teal-dim:rgba(43,125,148,.10); --on-teal:#fff;
+    --bg:#f7f9fc; --surface:#fff; --surface2:#f0f4f8; --line:rgba(0,0,0,.09); --line2:rgba(0,0,0,.18);
+    --text:#1a1a1a; --dim:#5a5a5a; --faint:#767676; --gain:#17714f; --gain-dim:rgba(23,113,79,.10); --loss:#b4381f; --loss-dim:rgba(180,56,31,.09); --warn:#a2481f; --warn-dim:rgba(162,72,31,.10);
+    --c1:#2b7d94; --c2:#b5651d; --c3:#6b5bb5; --c4:#3f8f5a; --c5:#a8456b; --c6:#8a7a1f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0e0f10; --surface:#16181a; --surface2:#1d2023; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.18);
+      --text:#e8e8e8; --dim:#a0a0a0; --faint:#858585; --teal:#3a9ab5; --teal-strong:#56b3cc; --teal-dim:rgba(58,154,181,.14); --on-teal:#0b1417;
+      --gain:#2fb383; --gain-dim:rgba(47,179,131,.13); --loss:#f0806a; --loss-dim:rgba(240,128,106,.12); --warn:#e8946a; --warn-dim:rgba(232,148,106,.13);
+      --c1:#3a9ab5; --c2:#d9904f; --c3:#9a8be0; --c4:#5fc283; --c5:#d9779d; --c6:#c9b84a;
+    }
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',system-ui,-apple-system,sans-serif; font-size:16px; line-height:1.45; min-height:100vh; overflow-x:hidden; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .wrap { max-width:760px; margin:0 auto; padding:18px 16px 120px; }
+  a { color:var(--teal); text-decoration:none; overflow-wrap:anywhere; }
+  a:hover { text-decoration:underline; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  .num { font-variant-numeric:tabular-nums; }
+  .gainc { color:var(--gain); } .lossc { color:var(--loss); } .warnc { color:var(--warn); } .dim { color:var(--dim); } .faint { color:var(--faint); }
+
+  .top { display:flex; align-items:flex-start; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; }
+  h1 { font-size:26px; font-weight:700; letter-spacing:-.01em; line-height:1.15; }
+  .headline { color:var(--dim); margin:6px 0 0; max-width:56ch; font-size:15px; }
+  .rule { font-size:13px; color:var(--dim); margin:12px 0 0; padding:9px 12px; border:1px solid var(--line2); border-radius:10px; background:var(--surface); }
+  .rule b { color:var(--text); font-weight:600; }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; background:var(--teal); color:var(--on-teal); border:1px solid var(--teal); border-radius:10px; padding:9px 14px; min-height:44px; cursor:pointer; font-weight:600; font-size:14px; -webkit-tap-highlight-color:transparent; }
+  .btn:hover { filter:brightness(1.06); }
+  .btn.ghost { background:transparent; color:var(--dim); border-color:var(--line2); font-weight:500; }
+  .btn.ghost:hover { color:var(--teal); border-color:var(--teal); filter:none; }
+  .btn.danger { background:var(--loss); border-color:var(--loss); color:#fff; }
+  .btn.sm { min-height:36px; padding:6px 11px; font-size:13px; border-radius:8px; }
+  .btn.link { background:none; border:0; color:var(--teal); padding:6px 4px; min-height:36px; font-weight:500; }
+  .btn.link.warn { color:var(--warn); }
+  .btn[disabled] { opacity:.55; cursor:default; filter:none; }
+  input[type=text], input[type=number], input[type=search], select, textarea { background:var(--surface2); border:1px solid var(--line2); border-radius:10px; padding:9px 11px; min-height:44px; width:100%; min-width:0; font-size:16px; color:var(--text); }
+  textarea { resize:vertical; min-height:70px; line-height:1.4; }
+  ::placeholder { color:var(--faint); }
+  label.fld { display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--dim); font-weight:500; min-width:0; }
+  label.fld .hint, .hint { font-weight:400; color:var(--faint); font-size:12.5px; }
+  .chip { font-size:13px; background:var(--surface); border:1px solid var(--line2); border-radius:999px; padding:5px 12px; cursor:pointer; color:var(--dim); min-height:36px; }
+  .chip:hover { border-color:var(--teal); color:var(--teal); }
+  .chip[aria-pressed="true"] { border-color:var(--teal); color:var(--teal); background:var(--teal-dim); font-weight:600; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:10px; overflow:hidden; background:var(--surface); }
+  .seg button { background:none; border:0; padding:8px 18px; font-size:15px; color:var(--dim); cursor:pointer; min-height:44px; border-right:1px solid var(--line); font-weight:600; }
+  .seg button:last-child { border-right:0; }
+  .seg button[aria-pressed=true] { background:var(--teal-dim); color:var(--teal); }
+  .seg.buysell button[aria-pressed=true][data-v=buy] { background:var(--gain-dim); color:var(--gain); }
+  .seg.buysell button[aria-pressed=true][data-v=sell] { background:var(--loss-dim); color:var(--loss); }
+
+  .keysetup { margin:14px 0 4px; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .keysetup p { font-size:14px; color:var(--dim); }
+  .keysetup .err { color:var(--warn); font-weight:600; }
+  .krow { display:flex; flex-wrap:wrap; gap:8px; }
+  .krow input { flex:1 1 200px; }
+
+  .tabs { display:flex; gap:0; margin:16px 0 4px; border-bottom:1px solid var(--line); }
+  .tabs button { flex:1 1 0; background:none; border:0; border-bottom:2px solid transparent; padding:11px 4px; font-weight:600; color:var(--dim); cursor:pointer; margin-bottom:-1px; min-height:44px; }
+  .tabs button[aria-selected=true] { color:var(--teal); border-bottom-color:var(--teal); }
+  .tabs .n { font-weight:500; color:var(--faint); margin-left:4px; font-variant-numeric:tabular-nums; }
+
+  .banner { font-size:14px; color:var(--text); background:var(--warn-dim); border:1px solid var(--line2); border-radius:10px; padding:10px 12px; margin:12px 0 0; display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
+  .banner.info { background:var(--teal-dim); }
+  .banner ul { padding-left:18px; flex:1 1 100%; } .banner li { margin:2px 0; }
+  .banner .btn { margin-left:auto; }
+
+  /* Summary tiles */
+  .tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:14px 0 0; }
+  @media (min-width:600px) { .tiles { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  .tile .k { display:block; font-size:11.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); }
+  .tile .v { display:block; font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .tile .s { display:block; font-size:12.5px; color:var(--dim); overflow-wrap:anywhere; }
+  .mkt { font-size:12.5px; color:var(--faint); margin:8px 0 0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; }
+  .mkt .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--faint); margin-right:5px; }
+  .mkt .dot.on { background:var(--gain); }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:12px; }
+  .card h2 { font-size:18px; font-weight:700; }
+  .card h3 { font-size:15px; font-weight:700; }
+  .card .sub { font-size:13px; color:var(--dim); margin-top:2px; }
+  .sec { margin-top:20px; }
+  .sec > h2 { font-size:17px; font-weight:700; }
+  .sec > .sub { font-size:13px; color:var(--dim); margin:2px 0 8px; max-width:62ch; }
+
+  .pill { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase; padding:2px 7px; border-radius:6px; background:var(--surface2); color:var(--dim); white-space:nowrap; }
+  .pill.long { background:var(--gain-dim); color:var(--gain); }
+  .pill.short { background:var(--loss-dim); color:var(--loss); }
+  .pill.warn { background:var(--warn-dim); color:var(--warn); }
+  .pill.ok { background:var(--gain-dim); color:var(--gain); }
+  .pill.teal { background:var(--teal-dim); color:var(--teal); }
+
+  /* Standards */
+  .std { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+  .std .l1 { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; }
+  .std .nm { font-size:16px; font-weight:700; }
+  .std .tk { font-size:12.5px; color:var(--dim); font-weight:600; }
+  .std .pr { margin-left:auto; font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .std .ch { font-size:13.5px; font-variant-numeric:tabular-nums; margin-top:2px; display:flex; flex-wrap:wrap; gap:2px 12px; }
+  .std .know { font-size:13.5px; color:var(--dim); margin-top:8px; max-width:62ch; }
+  .std .know b { color:var(--text); font-weight:600; }
+  .std .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .rng { position:relative; height:6px; border-radius:4px; background:var(--surface2); margin:10px 0 2px; border:1px solid var(--line); }
+  .rng i { position:absolute; top:-4px; width:3px; height:14px; border-radius:2px; background:var(--teal); transform:translateX(-1px); }
+  .rngl { display:flex; justify-content:space-between; font-size:12px; color:var(--faint); font-variant-numeric:tabular-nums; }
+  /* Randy's setups */
+  .setup { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+  .setup .l1 { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+  .setup .tk { font-size:17px; font-weight:700; }
+  .setup .at { margin-left:auto; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .setup .where { display:block; font-size:13.5px; color:var(--dim); margin-top:4px; }
+  .setup .where.near { color:var(--gain); font-weight:600; }
+  .lv3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 10px; margin-top:8px; }
+  .lv3 .k { display:block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); }
+  .lv3 .v { display:block; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .lv3 .v.na { color:var(--faint); font-weight:500; font-size:14px; }
+  .setup .upd { display:block; font-size:12.5px; color:var(--faint); margin-top:6px; }
+  .setup .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center; }
+  .setup .via { font-size:12.5px; color:var(--dim); }
+  .moreline { font-size:12.5px; color:var(--faint); margin:8px 0 0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; }
+
+  /* Ticket */
+  .ticket-card h2 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  form.tk { display:grid; gap:14px; margin-top:10px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:420px) { .row2.stack { grid-template-columns:1fr; } }
+  .symrow { display:flex; gap:8px; align-items:flex-end; }
+  .symrow label { flex:1 1 auto; }
+  .quote { font-size:14px; padding:9px 12px; border-radius:10px; background:var(--surface2); display:grid; gap:2px; }
+  .quote .qn { color:var(--dim); font-size:13px; overflow-wrap:anywhere; }
+  .quote .qp { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .quote.bad { background:var(--warn-dim); color:var(--text); }
+  .plannote { font-size:13.5px; padding:9px 12px; border-radius:10px; background:var(--teal-dim); overflow-wrap:anywhere; }
+  .plannote b { font-weight:700; }
+  .exits { border:1px solid var(--line2); border-radius:10px; padding:10px 12px 12px; display:grid; gap:10px; }
+  .exits legend { font-size:13px; font-weight:700; padding:0 6px; color:var(--text); }
+  .sizer { font-size:13.5px; padding:9px 12px; border-radius:10px; background:var(--teal-dim); display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+  .sizer span { flex:1 1 220px; overflow-wrap:anywhere; }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+
+  /* Orders */
+  .ogrp { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+  .ogrp .oh { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+  .ogrp .oh b { font-size:15px; }
+  .ogrp .oh .grow { margin-left:auto; }
+  .oline { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; padding:8px 0; border-top:1px solid var(--line); font-size:14px; }
+  .oline:first-of-type { border-top:0; }
+  .oline .od { flex:1 1 200px; min-width:0; overflow-wrap:anywhere; }
+  .oline .od small { display:block; color:var(--faint); font-size:12.5px; }
+  .recent { margin-top:10px; font-size:14px; }
+  .recent > summary { cursor:pointer; color:var(--dim); padding:6px 0; min-height:36px; }
+  .rrow { display:flex; flex-wrap:wrap; gap:2px 8px; padding:7px 0; border-top:1px solid var(--line); font-size:13.5px; }
+  .rrow .od { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+  .rrow small { color:var(--faint); font-size:12.5px; }
+
+  /* Portfolio */
+  .pos { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:8px; }
+  .pos .l1 { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+  .pos .tk { font-size:17px; font-weight:700; }
+  .pos .pl { margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; }
+  .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:6px 12px; margin-top:8px; }
+  .kv .k { display:block; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); }
+  .kv .v { display:block; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .pos .nostop { margin-top:8px; font-size:13.5px; padding:8px 10px; border-radius:8px; background:var(--warn-dim); color:var(--text); }
+  .pos .acts { margin-top:10px; }
+  .alloc { display:flex; height:22px; border-radius:6px; overflow:hidden; border:1px solid var(--line); margin-top:8px; }
+  .alloc i { display:block; height:100%; min-width:2px; }
+  .legend { list-style:none; display:grid; gap:4px; margin-top:8px; font-size:13.5px; font-variant-numeric:tabular-nums; }
+  .legend li { display:flex; align-items:center; gap:8px; }
+  .legend .sw { width:12px; height:12px; border-radius:3px; flex:0 0 auto; }
+  .legend .nm { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+  .meter { height:10px; border-radius:6px; background:var(--surface2); overflow:hidden; margin-top:8px; border:1px solid var(--line); }
+  .meter i { display:block; height:100%; background:var(--teal); }
+  .meter.hot i { background:var(--warn); }
+  svg.chart { width:100%; height:auto; display:block; margin-top:8px; }
+  svg.chart text { font-family:inherit; fill:var(--dim); font-size:11px; }
+  svg.chart .grid { stroke:var(--line); stroke-width:1; }
+  svg.chart .l1 { fill:none; stroke:var(--teal); stroke-width:2.2; stroke-linejoin:round; stroke-linecap:round; }
+  svg.chart .l2 { fill:none; stroke:var(--faint); stroke-width:1.8; stroke-dasharray:5 4; stroke-linejoin:round; }
+  svg.chart .lab1 { fill:var(--teal); font-weight:700; }
+  svg.chart .lab2 { fill:var(--dim); font-weight:600; }
+  .cap { font-size:12.5px; color:var(--faint); margin-top:6px; }
+
+  /* Lessons */
+  .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-top:10px; }
+  .stat-grid > div { background:var(--surface2); border-radius:10px; padding:10px 12px; min-width:0; }
+  .stat-grid .k { display:block; font-size:11.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); }
+  .stat-grid .v { display:block; font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .stat-grid .s { display:block; font-size:12.5px; color:var(--dim); }
+  .grad { list-style:none; display:grid; gap:6px; margin-top:10px; }
+  .grad li { display:flex; gap:10px; align-items:flex-start; font-size:14px; padding:8px 10px; border-radius:8px; background:var(--surface2); }
+  .grad .mk { flex:0 0 auto; width:22px; height:22px; border-radius:50%; border:2px solid var(--line2); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--dim); margin-top:1px; }
+  .grad li.ok .mk { background:var(--gain-dim); border-color:var(--gain); color:var(--gain); }
+  .grad .t { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+  .grad .t small { display:block; color:var(--dim); font-size:12.5px; }
+  .verdict { margin-top:10px; font-size:14px; padding:10px 12px; border-radius:10px; background:var(--teal-dim); }
+  .verdict.ready { background:var(--gain-dim); }
+  .trade { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+  .trade .l1 { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
+  .trade .tk { font-size:17px; font-weight:700; }
+  .trade .pl { margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; }
+  .trade .when { font-size:12.5px; color:var(--faint); margin-top:2px; }
+  .flags { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:8px; }
+  .facts { margin-top:8px; padding-left:18px; font-size:13.5px; color:var(--dim); }
+  .facts li { margin:3px 0; overflow-wrap:anywhere; }
+  .lform { display:grid; gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  .lform h4 { font-size:13px; font-weight:700; }
+  .lsaved { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-size:14px; }
+  .lsaved p { margin:4px 0; overflow-wrap:anywhere; white-space:pre-wrap; }
+  .lsaved b { font-weight:600; }
+
+  /* TSP */
+  .funds { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-top:10px; }
+  .fund { background:var(--surface2); border-radius:10px; padding:10px 12px; min-width:0; }
+  .fund .k { display:block; font-size:12px; font-weight:700; }
+  .fund .nm { display:block; font-size:11.5px; color:var(--faint); line-height:1.25; min-height:2.5em; }
+  .fund .v { display:block; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .fund .s { display:block; font-size:12.5px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .alrow { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+  @media (max-width:420px) { .alrow { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  .alrow input { padding:9px 6px; text-align:center; }
+  .alsum { font-size:13.5px; margin-top:6px; }
+  .mv { padding:9px 0; border-top:1px solid var(--line); font-size:14px; display:flex; flex-wrap:wrap; gap:2px 10px; align-items:center; }
+  .mv:first-of-type { border-top:0; }
+  .mv .od { flex:1 1 220px; min-width:0; overflow-wrap:anywhere; }
+  .mv small { display:block; color:var(--faint); font-size:12.5px; }
+
+  /* Misc */
+  .how { font-size:13.5px; color:var(--dim); margin-top:12px; }
+  .how > summary { cursor:pointer; color:var(--text); font-weight:600; padding:8px 0; min-height:36px; }
+  .how h4 { font-size:13.5px; color:var(--text); margin:12px 0 2px; }
+  .how p, .how li { margin:4px 0 6px; max-width:64ch; }
+  .how ul { padding-left:18px; }
+  .empty { text-align:center; color:var(--dim); padding:24px 12px; border:1px dashed var(--line2); border-radius:10px; margin-top:10px; }
+  .errbox { color:var(--warn); background:var(--surface); border:1px solid var(--line2); border-radius:10px; padding:14px; margin-top:12px; display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+  .loading { color:var(--dim); padding:28px 4px; text-align:center; }
+  .loading i { display:block; height:4px; width:120px; margin:12px auto 0; border-radius:4px; background:linear-gradient(90deg,var(--line) 0,var(--teal) 50%,var(--line) 100%); background-size:200% 100%; animation:slide 1.2s linear infinite; }
+  @keyframes slide { to { background-position:-200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .loading i { animation:none; } }
+  .msgs { margin:10px 0 0; padding-left:18px; font-size:13.5px; } .msgs li { margin:4px 0; overflow-wrap:anywhere; }
+  .msgs.err { color:var(--loss); } .msgs.warn { color:var(--warn); }
+  .foot { margin-top:30px; font-size:12px; color:var(--faint); max-width:64ch; }
+  .formgrid { display:grid; gap:12px; margin-top:10px; }
+
+  dialog { border:0; padding:0; background:var(--surface); color:var(--text); width:min(640px,100vw); max-width:100vw; max-height:94vh; border-radius:16px 16px 0 0; margin:auto auto 0; overflow:hidden; }
+  dialog[open] { display:flex; flex-direction:column; }
+  @media (min-width:700px) { dialog { margin:auto; border-radius:14px; max-height:90vh; } }
+  dialog::backdrop { background:rgba(0,0,0,.5); }
+  .sheet-h { padding:16px 18px 8px; display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .sheet-h h2 { font-size:20px; font-weight:700; line-height:1.2; }
+  .sheet-h .sub { font-size:13.5px; color:var(--dim); margin-top:4px; overflow-wrap:anywhere; }
+  .sheet-b { padding:6px 18px 10px; overflow:auto; flex:1 1 auto; min-height:0; overscroll-behavior:contain; }
+  .sheet-f { padding:12px 18px calc(14px + env(safe-area-inset-bottom)); display:flex; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); background:var(--surface); align-items:center; }
+  .sheet-f .btn { flex:1 1 auto; }
+  .sheet-f .grow { flex:2 1 160px; }
+  .rv { display:grid; gap:0; font-size:15px; }
+  .rv > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .rv > div:last-child { border-bottom:0; }
+  .rv .k { color:var(--dim); font-size:14px; }
+  .rv .v { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; overflow-wrap:anywhere; }
+  .sheet-b p.lead { font-size:14.5px; margin:6px 0 10px; }
+
+  #toast { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:200; width:min(92vw,480px); }
+  .toast { background:#222; color:#f1f1f1; border-radius:10px; padding:11px 14px; display:flex; align-items:center; gap:12px; font-size:14px; box-shadow:0 6px 24px rgba(0,0,0,.28); }
+  .toast span { flex:1 1 auto; overflow-wrap:anywhere; }
+  .toast button { background:none; border:0; color:#8fd3e6; font-weight:700; cursor:pointer; padding:6px 4px; min-height:36px; }
+  .toast.bad { background:#6e2a14; }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Paper trading</h1>
+      <p class="headline">Practice with fictional money. The order screen works like Schwab's, so real trading feels familiar when you get there.</p>
+    </div>
+  </header>
+  <p class="rule"><b>Nothing here is real.</b> No order ever goes to Schwab and no real money moves. Prices come from Yahoo and fills are simulated, so real fills can differ. This is practice, not investment advice.</p>
+
+  <form class="keysetup" id="keysetup" hidden>
+    <p id="keymsg">One-time setup: paste your page key, or the whole link you were given. It's saved on this device only, so the key never sits in this page's code.</p>
+    <div class="krow">
+      <input type="text" id="keyin" placeholder="Paste key or link" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Page key">
+      <button class="btn" type="submit">Save &amp; open</button>
+    </div>
+  </form>
+
+  <div id="app" hidden>
+    <div id="sumBox"></div>
+    <div id="evBox"></div>
+
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" id="tab-trade" aria-controls="panel-trade" aria-selected="true" data-tab="trade">Trade<span class="n" id="nTrade"></span></button>
+      <button type="button" role="tab" id="tab-port" aria-controls="panel-port" aria-selected="false" data-tab="port">Portfolio<span class="n" id="nPort"></span></button>
+      <button type="button" role="tab" id="tab-lessons" aria-controls="panel-lessons" aria-selected="false" data-tab="lessons">Lessons<span class="n" id="nLessons"></span></button>
+      <button type="button" role="tab" id="tab-tsp" aria-controls="panel-tsp" aria-selected="false" data-tab="tsp">TSP</button>
+    </div>
+
+    <section id="panel-trade" role="tabpanel" aria-labelledby="tab-trade">
+      <div class="sec" id="stdSec">
+        <h2>My standards</h2>
+        <p class="sub">The two to know by heart: silver and natural gas, each as a fund you can buy. Watch the price daily, then practice with them.</p>
+        <div id="stdBox"></div>
+      </div>
+
+      <div class="sec" id="randySec">
+        <h2>Randy's setups to practice</h2>
+        <p class="sub">His entry, stop and targets, with the price now. Tap one to fill in the order ticket. You still decide, and nothing is placed until you press Place.</p>
+        <div id="randyBox"></div>
+      </div>
+
+      <div class="card ticket-card" id="ticketCard">
+        <h2>Order ticket <span class="hint" id="tkAcct">Practice cash account</span></h2>
+        <form class="tk" id="tk" autocomplete="off" novalidate>
+          <div>
+            <div class="symrow">
+              <label class="fld">Symbol<input type="text" id="tkSym" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="SPY" aria-label="Symbol"></label>
+              <button type="button" class="btn ghost" id="tkLook">Get price</button>
+            </div>
+            <div class="chips" id="quick" aria-label="Quick picks"></div>
+          </div>
+          <div id="tkQuote" class="quote" hidden></div>
+          <div id="tkPlan" class="plannote" hidden></div>
+          <div>
+            <div class="seg buysell" id="tkSide" role="group" aria-label="Action">
+              <button type="button" data-v="buy" aria-pressed="true">Buy</button>
+              <button type="button" data-v="sell" aria-pressed="false">Sell</button>
+            </div>
+            <p class="hint" id="tkHold" style="margin-top:6px" hidden></p>
+          </div>
+          <div class="row2 stack">
+            <label class="fld">Quantity (shares)<input type="number" id="tkQty" inputmode="numeric" min="1" step="1" placeholder="0"></label>
+            <label class="fld">Order type<select id="tkType" aria-label="Order type"></select></label>
+          </div>
+          <div class="row2 stack" id="rowPx">
+            <label class="fld" id="fLimit">Limit price<input type="number" id="tkLimit" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></label>
+            <label class="fld" id="fStop">Stop price<input type="number" id="tkStop" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></label>
+          </div>
+          <label class="fld" id="fTif">Time in force
+            <select id="tkTif"><option value="day">Day (ends at the close)</option><option value="gtc">Good till canceled (up to 60 days)</option></select>
+          </label>
+          <fieldset class="exits" id="exitsBox">
+            <legend id="exitsLegend">Exits that start when the buy fills</legend>
+            <div class="row2 stack">
+              <label class="fld"><span id="lblXStop">Stop-loss price</span><input type="number" id="tkXStop" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></label>
+              <label class="fld"><span id="lblXTarget">Profit target price</span><input type="number" id="tkXTarget" inputmode="decimal" step="0.01" min="0" placeholder="optional"></label>
+            </div>
+            <p class="hint" id="exitsHint">Like a Schwab bracket order: if either exit fills, the other is canceled. They only start after the buy fills.</p>
+          </fieldset>
+          <div class="sizer" id="sizer" hidden></div>
+          <div class="acts">
+            <button type="submit" class="btn grow" id="tkGo">Preview order</button>
+            <button type="button" class="btn ghost" id="tkClear">Clear</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="sec" id="ordersSec">
+        <h2>Working orders</h2>
+        <div id="ordersBox"></div>
+      </div>
+    </section>
+
+    <section id="panel-port" role="tabpanel" aria-labelledby="tab-port" hidden><div id="portBox"></div></section>
+    <section id="panel-lessons" role="tabpanel" aria-labelledby="tab-lessons" hidden><div id="lessBox"></div></section>
+    <section id="panel-tsp" role="tabpanel" aria-labelledby="tab-tsp" hidden><div id="tspBox"></div></section>
+
+    <p class="foot">Practice only. Prices come from Yahoo and can be delayed. Fills are simulated from 5-minute prices, with no fees, slippage or partial fills. Nothing on this page is investment advice.</p>
+  </div>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheetT">
+  <div class="sheet-h"><div><h2 id="sheetT"></h2><p class="sub" id="sheetS"></p></div><button type="button" class="btn link" id="sheetX">Close</button></div>
+  <div class="sheet-b" id="sheetB"></div>
+  <div class="sheet-f" id="sheetF"></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const BASE = "https://rzkrydqtgmuyeaipronh.supabase.co/functions/v1/";
+const FN = BASE + "paper", ACT = BASE + "rsotc-act", LADDERS = BASE + "rsotc-ladders";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+// Builds elements with text nodes only, so nothing from the server is ever read as markup.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "value") el.value = v;
+    else if (k === "data") for (const [dk, dv] of Object.entries(v)) el.dataset[dk] = dv;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, "");
+    else el.setAttribute(k, String(v));
+  }
+  for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; el.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  return el;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) el.setAttribute(k, String(v));
+  for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; el.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
+  return el;
+}
+const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+const px = (n) => (n == null || !isFinite(n) ? "—" : Math.abs(n) >= 1 ? Number(n).toFixed(2) : Number(n).toFixed(4));
+const usd = (n) => (n == null || !isFinite(n) ? "—" : (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const usd0 = (n) => (n == null || !isFinite(n) ? "—" : (n < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString("en-US"));
+const usdS = (n) => (n == null || !isFinite(n) ? "—" : (n > 0 ? "+" : "") + usd(n));
+const pctS = (n, d = 1) => (n == null || !isFinite(n) ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(d) + "%");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
+const numIn = (s) => { const t = String(s ?? "").replace(/[$,\s]/g, ""); if (t === "") return null; const n = Number(t); return Number.isFinite(n) ? n : NaN; };
+const cls = (n) => (n > 0 ? "gainc" : n < 0 ? "lossc" : "");
+const rr = (n) => (n == null ? "—" : (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "R");
+const CT = "America/Chicago";
+const ctFmt = (ms, o) => new Intl.DateTimeFormat("en-US", { timeZone: CT, ...o }).format(new Date(ms));
+const dayCT = (ms) => (ms ? ctFmt(ms, { month: "short", day: "numeric" }) : "");
+const whenCT = (ms) => (ms ? `${dayCT(ms)}, ${ctFmt(ms, { hour: "numeric", minute: "2-digit" })}` : "");
+const timeCT = (ms) => (ms ? ctFmt(ms, { hour: "numeric", minute: "2-digit" }) + " CT" : "");
+const ymd = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || "")); if (!m) return null; const d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getFullYear() === +m[1] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null; };
+const dayShort = (s) => { const d = ymd(s); return d ? d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + (d.getFullYear() !== new Date().getFullYear() ? ", " + d.getFullYear() : "") : ""; };
+const daysAgo = (s) => { const d = ymd(s); if (!d) return null; const t = new Date(); return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - d) / 864e5); };
+const agoText = (n) => (n == null ? "" : n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`);
+const centralDay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: CT }).format(d); };
+const where = (pct) => (pct == null ? "" : pct === 0 ? "at the price now" : `${Math.abs(pct).toFixed(1)}% ${pct > 0 ? "above" : "below"} the price now`);
+const levText = (n) => (n < 0 ? "−" : "") + Math.abs(n) + "×";
+
+// ── Preferences (this browser only)
+const PREF_KEY = "paper-prefs";
+const TABS = ["trade", "port", "lessons", "tsp"];
+const P = (() => { try { return { tab: "trade", ...JSON.parse(localStorage.getItem(PREF_KEY) || "{}") }; } catch (e) { return { tab: "trade" }; } })();
+if (!TABS.includes(P.tab)) P.tab = "trade";
+const savePrefs = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify(P)); } catch (e) {} };
+
+// ── Page key. Never in this page's code: from the link once, then this browser's storage (shared with the other pages).
+const KEY_STORE = "brain-key";
+let KEY = "";
+const goodKey = (k) => /^[A-Za-z0-9_-]{16,}$/.test(k || "");
+const getStoredKey = () => { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } };
+const putStoredKey = (k) => { try { localStorage.setItem(KEY_STORE, k); return true; } catch (e) { return false; } };
+const dropStoredKey = () => { try { localStorage.removeItem(KEY_STORE); } catch (e) {} };
+function keyFromPaste(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/[?&]key=([^&#\s]+)/);
+  let k = t; if (m) { try { k = decodeURIComponent(m[1]); } catch (e) { k = m[1]; } }
+  return goodKey(k) ? k : "";
+}
+function resolveKey() {
+  const fromUrl = new URLSearchParams(location.search).get("key");
+  if (goodKey(fromUrl)) {
+    if (putStoredKey(fromUrl)) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} }
+    return fromUrl;
+  }
+  const s = getStoredKey();
+  return goodKey(s) ? s : "";
+}
+
+// ── Talking to the functions
+class ApiError extends Error { constructor(m, status, data) { super(m); this.status = status; this.data = data; } }
+async function api(action, body = {}, timeout = 45000, url = FN) {
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeout);
+  let res;
+  try {
+    res = await fetch(`${url}?key=${encodeURIComponent(KEY)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...body }), signal: ctl.signal });
+  } catch (e) {
+    throw new ApiError(e && e.name === "AbortError" ? "That took too long. Try again." : "Couldn't reach the server. Check your connection and try again.", 0);
+  } finally { clearTimeout(timer); }
+  let data = null; try { data = await res.json(); } catch (e) {}
+  if (res.status === 401) { if (url === FN || url === ACT) keyRejected(); throw new ApiError("That key didn't work.", 401); }   // the optional reads never sign you out
+  if (!res.ok || !data || data.error) throw new ApiError((data && data.error) || `Something went wrong (${res.status}).`, res.status, data);
+  return data;
+}
+
+// ── State
+const S = {
+  st: null, stErr: "", loading: false, lastLoad: 0, tab: P.tab,
+  board: null, boardErr: "", boardLoading: false, extras: null, extrasDone: false, extrasErr: false, showAll: false,
+  std: null, stdErr: false, quote: null, evLog: [], lf: {}, tsp: null, tspErr: "", tspLoading: false, tspTried: false, tspBusy: false, tspDraft: null,
+};
+
+// ── Toast
+let toastTimer = 0;
+function toast(msg, opts = {}) {
+  const box = $("#toast"); clearTimeout(toastTimer); clear(box);
+  box.append(h("div", { class: "toast" + (opts.bad ? " bad" : "") }, h("span", null, msg),
+    opts.action ? h("button", { type: "button", onclick: () => { clearTimeout(toastTimer); clear(box); opts.action(); } }, opts.label || "OK") : null));
+  toastTimer = setTimeout(() => clear(box), opts.action ? 9000 : opts.bad ? 7000 : 4500);
+}
+const failToast = (e) => toast(e && e.message ? e.message : "Something went wrong.", { bad: true });
+
+// ── Sheet (a bottom sheet on phones, a centred card on wide screens)
+const sheet = $("#sheet");
+function openSheet({ title, sub, body, foot }) {
+  $("#sheetT").textContent = title || ""; $("#sheetS").textContent = sub || "";
+  clear($("#sheetB")).append(...[].concat(body || []));
+  clear($("#sheetF")).append(...[].concat(foot || []));
+  if (!sheet.open) { try { sheet.showModal(); } catch (e) { sheet.setAttribute("open", ""); } }
+  $("#sheetB").scrollTop = 0;
+}
+function closeSheet() { if (sheet.open) { try { sheet.close(); } catch (e) { sheet.removeAttribute("open"); } } }
+$("#sheetX").addEventListener("click", closeSheet);
+sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
+
+// ── Key setup / rejected
+function showKeySetup(msg) {
+  $("#app").hidden = true; $("#keysetup").hidden = false;
+  const m = clear($("#keymsg"));
+  if (msg) m.append(h("span", { class: "err" }, msg), " Paste the key, or the whole link, again.");
+  else m.append("One-time setup: paste your page key, or the whole link you were given. It's saved on this device only, so the key never sits in this page's code.");
+  $("#keyin").focus();
+}
+function keyRejected() { dropStoredKey(); KEY = ""; closeSheet(); showKeySetup("That key didn't work."); }
+$("#keysetup").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const k = keyFromPaste($("#keyin").value);
+  if (!k) { toast("That doesn't look like a key. Paste the key or the whole link.", { bad: true }); return; }
+  if (!putStoredKey(k)) toast("This browser won't save it, so you'll be asked again next time.", { bad: true });
+  KEY = k; $("#keyin").value = ""; $("#keysetup").hidden = true; start();
+});
+
+// ── Tabs
+function setTab(t, quiet) {
+  S.tab = t; P.tab = t; if (!quiet) savePrefs();
+  for (const b of $$(".tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === t));
+  for (const k of TABS) $("#panel-" + k).hidden = k !== t;
+  if (t === "tsp" && !S.tspTried) loadTsp();
+}
+$(".tabs").addEventListener("click", (e) => { const b = e.target.closest("[role=tab]"); if (b) setTab(b.dataset.tab); });
+$(".tabs").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const tabs = $$(".tabs [role=tab]"); const at = tabs.findIndex((b) => b.dataset.tab === S.tab);
+  const nx = tabs[(at + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; setTab(nx.dataset.tab); nx.focus();
+});
+const typing = (box) => box.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+
+// ═══ The practice account ═════════════════════════════════════════
+const me = () => (S.st && S.st.account) || null;
+const rules = () => (me() && me().rules) || { risk_pct: 1, max_positions: 3, max_position_pct: 25, grad: { trades: 20, discipline: 80, avg_r: 0, max_dd_pct: 10 } };
+function absorbState(d) {
+  S.st = d; S.stErr = ""; S.lastLoad = Date.now();
+  if (d.events && d.events.length) { for (const e of d.events) S.evLog.unshift(e); S.evLog = S.evLog.slice(0, 12); }
+}
+async function loadState() {
+  if (S.loading) return; S.loading = true;
+  try { absorbState(await api("state")); }
+  catch (e) { if (e.status === 401) return; S.stErr = e.message; }
+  finally { S.loading = false; }
+  renderAll();
+}
+
+function renderAll() {
+  renderSummary(); renderEvents(); renderStandards(); renderRandy(); renderOrders(); renderPort(); renderLessons(); renderTsp(); renderTabCounts(); syncTicketUI();
+}
+function renderTabCounts() {
+  const st = S.st;
+  $("#nTrade").textContent = st && st.orders.live.length ? String(st.orders.live.length) : "";
+  $("#nPort").textContent = st && st.summary.positions.length ? String(st.summary.positions.length) : "";
+  const unrev = st ? st.trades.closed.filter((t) => !t.lesson).length : 0;
+  $("#nLessons").textContent = unrev ? String(unrev) : "";
+}
+
+// ── Top: the account in four numbers, and whether the market is open
+function renderSummary() {
+  const box = $("#sumBox"); if (typing(box)) return; clear(box);
+  const st = S.st;
+  if (!st) {
+    if (S.stErr) box.append(h("div", { class: "errbox" }, h("span", null, S.stErr), h("button", { type: "button", class: "btn sm", onclick: loadState }, "Try again")));
+    else box.append(h("div", { class: "loading" }, "Opening your practice account…", h("i")));
+    return;
+  }
+  const sm = st.summary, spy = st.spy || {};
+  const tile = (k, v, s, c) => h("div", { class: "tile" }, h("span", { class: "k" }, k), h("span", { class: "v " + (c || "") }, v), h("span", { class: "s" }, s));
+  box.append(h("div", { class: "tiles" },
+    tile("Account value", usd(sm.equity), `${usdS(sm.sinceStart)} (${pctS(sm.sinceStartPct)}) since the start`, cls(sm.sinceStart)),
+    tile("Cash", usd(sm.cash), `Available to buy: ${usd(sm.buyingPower)}`),
+    tile("Open P&L", usdS(sm.unrealized), `Closed trades: ${usdS(sm.realized)}`, cls(sm.unrealized)),
+    tile("You vs SPY", `${pctS(sm.sinceStartPct)}`, spy.sinceStartPct == null ? "SPY: no price yet" : `SPY ${pctS(spy.sinceStartPct)} over the same time`, cls(sm.sinceStartPct))));
+  const mk = st.market || {};
+  box.append(h("p", { class: "mkt" },
+    h("span", null, h("span", { class: "dot" + (mk.open ? " on" : "") }), mk.open ? "Market open" : "Market closed"),
+    mk.asOf ? h("span", null, `Prices as of ${timeCT(mk.asOf)}`) : null,
+    mk.open ? null : h("span", null, "Orders wait for the next open (8:30 a.m. Central)."),
+    h("button", { type: "button", class: "btn link", onclick: () => { loadState(); loadStd(); }, "aria-label": "Refresh prices" }, "Refresh")));
+}
+
+// ── "While you were away" and other fills: what the simulator did on its latest checks
+function renderEvents() {
+  const box = $("#evBox"); clear(box);
+  if (!S.evLog.length) return;
+  box.append(h("div", { class: "banner info" }, h("span", null, h("b", null, "What just happened")),
+    h("button", { type: "button", class: "btn sm ghost", onclick: () => { S.evLog = []; renderEvents(); } }, "Clear"),
+    h("ul", null, S.evLog.slice(0, 6).map((e) => h("li", null, `${e.text} ${e.at ? "(" + whenCT(e.at) + ")" : ""}`)))));
+}
+
+// ═══ My standards: silver and natural gas, as funds you can buy ══════════
+const STANDARDS = [
+  { sym: "SLV", name: "Silver", likes: ["SLV", "/SI", "SI"],
+    what: "iShares Silver Trust. It holds real silver, so it follows the silver price closely, less a small yearly fee.",
+    know: "It trades with the stock market (8:30 a.m. to 3 p.m. Central), so silver's overnight moves show up in the gap at the open." },
+  { sym: "UNG", name: "Natural gas", likes: ["UNG", "/NG", "NG", "BOIL", "KOLD"],
+    what: "United States Natural Gas Fund. It holds natural gas futures, not gas itself, and rolls them every month.",
+    know: "Over weeks it can fall behind the gas price (rolling costs), so it suits days better than months. Weather and Thursday's storage report move it." },
+];
+async function loadStd() {
+  try { const d = await api("quotes", { symbols: STANDARDS.map((x) => x.sym) }, 25000); S.std = d.items || []; S.stdErr = false; }
+  catch (e) { if (e.status === 401) return; S.stdErr = true; }
+  renderStandards();
+}
+function renderStandards() {
+  const box = $("#stdBox"); if (typing(box)) return; clear(box);
+  for (const s of STANDARDS) {
+    const q = S.std && S.std.find((x) => x.symbol === s.sym);
+    const randy = S.board && S.board.setups ? S.board.setups.filter((x) => s.likes.includes(String(x.ticker).toUpperCase()) && x.group !== "plan" && !isDone(x) && !isOld(x)) : [];
+    const card = h("div", { class: "std" });
+    card.append(h("div", { class: "l1" }, h("span", { class: "nm" }, s.name), h("span", { class: "tk" }, s.sym), h("span", { class: "pr" }, q && q.found ? usd(q.price) : "—")));
+    if (q && q.found) {
+      card.append(h("div", { class: "ch" },
+        h("span", { class: cls(q.changePct) }, `Today ${pctS(q.changePct)}`),
+        h("span", { class: cls(q.since3Pct) }, `3 days ${pctS(q.since3Pct)}`),
+        q.open ? null : h("span", { class: "faint" }, "market closed")));
+      if (q.high3 != null && q.low3 != null && q.high3 > q.low3) {
+        const pos = Math.max(0, Math.min(100, ((q.price - q.low3) / (q.high3 - q.low3)) * 100));
+        card.append(h("div", { class: "rng", role: "img", "aria-label": `Price is ${Math.round(pos)}% of the way from the 3-day low to the 3-day high` }, h("i", { style: `left:${pos}%` })),
+          h("div", { class: "rngl" }, h("span", null, `3-day low ${px(q.low3)}`), h("span", null, `high ${px(q.high3)}`)));
+      }
+    } else card.append(h("div", { class: "ch" }, h("span", { class: "faint" }, S.std ? "No price right now." : S.stdErr ? "Couldn't load the price." : "Loading price…")));
+    card.append(h("p", { class: "know" }, h("b", null, "What it is: "), s.what), h("p", { class: "know" }, h("b", null, "To know: "), s.know));
+    if (randy.length) card.append(h("p", { class: "know" }, h("b", null, "Randy: "), randy.map((x) => `${x.ticker} ${x.direction === "short" ? "short" : "long"}${x.randy && x.randy.entry != null ? ", entry " + px(x.randy.entry) : ""}`).join("; "), ". It's in his setups below."));
+    card.append(h("div", { class: "acts" },
+      h("button", { type: "button", class: "btn sm", onclick: () => fillTicket({ symbol: s.sym, side: "buy" }) }, `Practice buying ${s.sym}`),
+      (S.st && S.st.summary.positions.some((p) => p.symbol === s.sym)) ? h("button", { type: "button", class: "btn sm ghost", onclick: () => fillTicket({ symbol: s.sym, side: "sell" }) }, `Sell ${s.sym}`) : null));
+    box.append(card);
+  }
+  box.append(h("p", { class: "moreline" }, "Watching them on TradingView too? Put SLV and UNG in one watchlist there. This page keeps the same two at the top."));
+}
+
+// ═══ Randy's setups ═══════════════════════════════════════════════════
+// The same freshness rules Act uses, so the two pages agree: a setup Randy hasn't touched in two weeks (or that Jev reads as played out or off),
+// a watchlist idea, and a completed trade are left out here.
+const OLD_DAYS = 14, JEV_CONF = 0.7, FOLDABLE = ["ready", "estimate", "etf", "needs"], RUN_PCT = 3;
+const exOf = (s) => (S.extras && S.extras[s.id]) || null;
+function rtOf(s) { const x = exOf(s), r = x && x.rt; return r && ["active", "setup", "video", "idea", "done"].includes(r.kind) ? r : null; }
+const isIdea = (s) => { if (s.group === "plan") return false; const r = rtOf(s); return !!r && r.kind === "idea"; };
+const isDone = (s) => { if (s.group === "plan") return false; const r = rtOf(s); return !!r && r.kind === "done"; };
+function lastDay(s) { const x = exOf(s); if (x && ymd(x.last)) return x.last; const u = s.randy && s.randy.updated_at; return u ? centralDay(u) : ""; }
+function ageOf(s) { const n = ymd(lastDay(s)) ? daysAgo(lastDay(s)) : null; return n == null ? null : Math.max(0, n); }
+function jevOf(s) { const x = exOf(s), r = x && x.read; return r && r.current === true && ["live", "played_out", "invalid", "unclear"].includes(r.label) ? r : null; }
+function isOld(s) {
+  if (!FOLDABLE.includes(s.group)) return false;
+  const age = ageOf(s); if (age != null && age >= OLD_DAYS) return true;
+  const j = jevOf(s); return !!j && (j.label === "played_out" || j.label === "invalid") && !(j.conf == null || j.conf < JEV_CONF);
+}
+function runOf(s) {
+  if (s.group !== "ready") return null;
+  const long = s.direction !== "short", r = s.randy || {}, entry = r.entry, price = s.price;
+  let hits = (r.targets || []).filter((t) => t && t.hit);
+  if (!hits.length) { const m = /\bT(\d+) hit\b/i.exec(String(s.status || "")); if (m) hits = [m[1]]; }
+  const past = entry > 0 && price != null ? Math.round(((long ? price - entry : entry - price) / entry) * 1000) / 10 : null;
+  return hits.length || (past != null && past >= RUN_PCT) ? { past } : null;
+}
+// How the setup can be practiced in a cash account: long stocks and funds directly; a short, an index or a futures idea through an ETF stand-in.
+const directOk = (s) => s.direction !== "short" && !/^[\/$]/.test(String(s.ticker));
+const viaOk = (s) => s.vehicles && s.vehicles.length > 0;
+
+async function loadBoard() {
+  if (S.boardLoading) return; S.boardLoading = true; renderRandy();
+  try { const d = await api("board", {}, 45000, ACT); S.board = d; S.boardErr = ""; }
+  catch (e) { if (e.status === 401) return; S.boardErr = e.message; }
+  finally { S.boardLoading = false; }
+  renderRandy(); renderStandards();
+  loadExtras();
+}
+async function loadExtras() {
+  if (!S.board || !S.board.setups || !S.board.setups.length) { S.extrasDone = true; renderRandy(); return; }
+  const prices = {}, ids = [];
+  for (const s of S.board.setups) { ids.push(s.id); if (s.price != null) prices[s.ticker] = s.price; }
+  try { const d = await api("ladders", { prices, ids }, 20000, LADDERS); S.extras = d.items || {}; S.extrasErr = false; }
+  catch (e) { if (e.status === 401) return; S.extrasErr = true; }
+  S.extrasDone = true; renderRandy(); renderStandards();
+}
+function firstTarget(r, long) {
+  const entry = r.entry;
+  return (r.targets || []).filter((t) => t && t.price != null && !t.hit && !t.potential && (entry == null || (long ? t.price > entry : t.price < entry))).sort((a, b) => a.price - b.price)[0] || null;
+}
+function setupRow(s) {
+  const r = s.randy || {}, long = s.direction !== "short", t1 = firstTarget(r, long), age = ageOf(s), run = runOf(s);
+  const near = s.pct && s.pct.to_entry != null && Math.abs(s.pct.to_entry) <= 1.5;
+  const direct = directOk(s);
+  const card = h("div", { class: "setup", data: { id: s.id } });
+  card.append(h("div", { class: "l1" },
+    h("span", { class: "tk" }, s.ticker), h("span", { class: "pill " + (long ? "long" : "short") }, long ? "long" : "short"),
+    direct ? null : h("span", { class: "pill" }, "via ETF"), run ? h("span", { class: "pill warn" }, "already running") : null,
+    h("span", { class: "at" }, s.price != null ? usd(s.price) : "no price")));
+  card.append(h("span", { class: "where" + (near && !run ? " near" : "") }, s.pct && s.pct.to_entry != null ? `Randy's entry is ${where(s.pct.to_entry)}.` : "No entry price from Randy."));
+  const cell = (k, v) => h("div", null, h("span", { class: "k" }, k), h("span", { class: "v" + (v == null ? " na" : "") }, v == null ? "none" : px(v)));
+  card.append(h("div", { class: "lv3" }, cell("Entry", r.entry), cell("Stop", r.stop), cell("First target", t1 ? t1.price : null)));
+  if (age != null) card.append(h("span", { class: "upd" }, "Randy updated " + agoText(age)));
+  const acts = h("div", { class: "acts" });
+  if (direct) acts.append(h("button", { type: "button", class: "btn sm", onclick: (e) => practice(s, null, e.currentTarget) }, `Practice buying ${s.ticker}`));
+  else {
+    acts.append(h("span", { class: "via" }, "A cash account can't short or trade this directly. Practice it as:"));
+    for (const v of s.vehicles) acts.append(h("button", { type: "button", class: "chip", title: v.name, onclick: (e) => practice(s, v.t, e.currentTarget) }, `${v.t} ${levText(v.lev)}`));
+  }
+  card.append(acts);
+  return card;
+}
+function setupList() {
+  const all = S.board && S.board.setups ? S.board.setups : [];
+  const ok = all.filter((s) => s.group !== "blocked" && !isIdea(s) && !isDone(s) && !isOld(s) && (directOk(s) || viaOk(s)));
+  const key = (s) => (runOf(s) ? 1e6 : 0) + (s.pct && s.pct.to_entry != null ? Math.abs(s.pct.to_entry) : 5e5);
+  ok.sort((a, b) => key(a) - key(b) || String(a.ticker).localeCompare(String(b.ticker)));
+  return { ok, all };
+}
+function renderRandy() {
+  const box = $("#randyBox"); clear(box);
+  if (S.boardErr) { box.append(h("div", { class: "errbox" }, h("span", null, "Couldn't load Randy's setups. " + S.boardErr), h("button", { type: "button", class: "btn sm", onclick: loadBoard }, "Try again"))); return; }
+  if (!S.board || (S.boardLoading && !S.board) || !S.extrasDone) { box.append(h("div", { class: "loading" }, "Loading Randy's setups…", h("i"))); return; }
+  const { ok, all } = setupList();
+  const hidden = all.length - ok.length;
+  if (!ok.length) { box.append(h("div", { class: "empty" }, "No fresh setups from Randy that a cash account can practice right now. You can still practice any stock or fund from the ticket below.")); }
+  const shown = S.showAll ? ok : ok.slice(0, 6);
+  for (const s of shown) box.append(setupRow(s));
+  if (ok.length > shown.length) box.append(h("button", { type: "button", class: "btn ghost", onclick: () => { S.showAll = true; renderRandy(); } }, `Show all ${ok.length}`));
+  else if (S.showAll && ok.length > 6) box.append(h("button", { type: "button", class: "btn link", onclick: () => { S.showAll = false; renderRandy(); } }, "Show fewer"));
+  const bits = [hidden > 0 ? `${hidden} left out: older than two weeks, ideas, finished trades, or nothing a cash account can practice` : null, S.extrasErr ? "couldn't check which are his own active setups, so the list may include some old ones" : null].filter(Boolean);
+  box.append(h("p", { class: "moreline" }, (bits.length ? bits.join("; ") + ". " : "") + "Sorted by closest to Randy's entry. Short ideas are practiced as inverse ETFs, because a cash account can't sell short. This sorts and prefills; you decide."));
+}
+async function practice(s, vt, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    let view = s, via = null;
+    if (vt) { const r = await api("vehicle", { setup_id: s.id, vehicle: vt }, 30000, ACT); view = r.setup; via = r.via || null; }
+    fillFromSetup(view, s, via);
+  } catch (e) { if (e.status !== 401) failToast(e); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+// ═══ The order ticket ═══════════════════════════════════════════════
+const blankTicket = () => ({ symbol: "", side: "buy", qty: "", type: "market", limit: "", stop: "", tif: "day", xStop: "", xTarget: "", plan: null, planWords: "" });
+let T = blankTicket();
+const TYPE_WORDS = { market: "Market", limit: "Limit", stop: "Stop", stop_limit: "Stop limit", oco: "Stop + target (OCO)" };
+const holding = (sym) => (S.st ? S.st.summary.positions.find((p) => p.symbol === sym) || null : null);
+
+function typeOptions() { return T.side === "sell" ? ["market", "limit", "stop", "stop_limit", "oco"] : ["market", "limit", "stop", "stop_limit"]; }
+function quoteFor() { return S.quote && S.quote.symbol === T.symbol ? S.quote : null; }
+// A price to size and check with: the order's own price if it has one, otherwise the last price.
+function refPrice() {
+  const q = quoteFor(), last = q && q.price != null ? q.price : null;
+  const lim = numIn(T.limit), stp = numIn(T.stop);
+  if (T.type === "limit" || T.type === "stop_limit") return Number.isFinite(lim) && lim > 0 ? lim : last;
+  if (T.type === "stop") return Number.isFinite(stp) && stp > 0 ? stp : last;
+  return last;
+}
+function sizeByRule(ref, stop) {
+  if (!S.st || !(ref > 0) || !(stop > 0) || stop >= ref) return null;
+  const sm = S.st.summary, risk = (sm.equity * rules().risk_pct) / 100;
+  const byRisk = Math.floor(risk / (ref - stop)), byCash = Math.floor(sm.buyingPower / ref);
+  return { n: Math.max(0, Math.min(byRisk, byCash)), byRisk, byCash, risk, capped: byCash < byRisk };
+}
+
+function syncTicketUI() {
+  const f = $("#tk"); if (!f) return;
+  const set = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v; };
+  set("#tkSym", T.symbol); set("#tkQty", T.qty); set("#tkLimit", T.limit); set("#tkStop", T.stop); set("#tkXStop", T.xStop); set("#tkXTarget", T.xTarget);
+  $("#tkTif").value = T.tif;
+  for (const b of $$("#tkSide button")) b.setAttribute("aria-pressed", String(b.dataset.v === T.side));
+  const opts = typeOptions(); if (!opts.includes(T.type)) T.type = "market";
+  const sel = $("#tkType");
+  if (sel.options.length !== opts.length || [...sel.options].some((o, i) => o.value !== opts[i])) { clear(sel); for (const o of opts) sel.append(h("option", { value: o }, TYPE_WORDS[o])); }
+  sel.value = T.type;
+  const lim = T.type === "limit" || T.type === "stop_limit", stp = T.type === "stop" || T.type === "stop_limit";
+  $("#fLimit").hidden = !lim; $("#fStop").hidden = !stp; $("#rowPx").hidden = !lim && !stp;
+  const oco = T.side === "sell" && T.type === "oco";
+  $("#exitsBox").hidden = !(T.side === "buy" || oco);
+  if (oco) {
+    $("#exitsLegend").textContent = "Stop and target on the shares you own";
+    $("#lblXStop").textContent = "Stop price (below the price now)"; $("#lblXTarget").textContent = "Target price (above the price now)";
+    $("#exitsHint").textContent = "One cancels the other, like Schwab's OCO. Both prices are needed.";
+  } else {
+    $("#exitsLegend").textContent = "Exits that start when the buy fills";
+    $("#lblXStop").textContent = "Stop-loss price"; $("#lblXTarget").textContent = "Profit target price (optional)";
+    $("#exitsHint").textContent = "Like a Schwab bracket order: if either exit fills, the other is canceled. They only start after the buy fills.";
+  }
+  // What you own
+  const hold = $("#tkHold");
+  if (T.side === "sell" && /^[A-Z]{1,5}$/.test(T.symbol)) {
+    const p = holding(T.symbol);
+    hold.hidden = false; hold.textContent = p ? `You own ${p.qty} ${p.symbol}.` : `You don't own any ${T.symbol}. A cash account can't sell short.`;
+  } else hold.hidden = true;
+  renderQuoteBox(); renderPlanNote(); renderSizer();
+}
+function renderQuoteBox() {
+  const box = $("#tkQuote"), q = quoteFor(); clear(box);
+  if (!q) { box.hidden = true; return; }
+  box.hidden = false; box.classList.toggle("bad", !q.found || !q.supported);
+  if (!q.found) { box.append(q.reason || "No price found."); return; }
+  box.append(h("span", { class: "qp" }, usd(q.price), " ", h("span", { class: "dim", style: "font-size:13px;font-weight:500" }, q.symbol), " ", h("span", { class: cls(q.changePct), style: "font-size:13px;font-weight:600" }, q.changePct != null ? pctS(q.changePct, 2) + " today" : "")),
+    h("span", { class: "qn" }, `${q.name || ""}${q.kind ? " · " + q.kind : ""}${q.open ? "" : " · market closed"}`));
+  if (!q.supported) box.append(h("span", { class: "qn" }, q.reason));
+}
+function renderPlanNote() {
+  const box = $("#tkPlan"); clear(box);
+  if (!T.plan) { box.hidden = true; return; }
+  box.hidden = false;
+  box.append(h("b", null, "Randy's plan, filled in: "), T.planWords || "", " ", h("button", { type: "button", class: "btn link", onclick: () => { T.plan = null; T.planWords = ""; renderPlanNote(); } }, "Not following Randy on this one"));
+}
+function renderSizer() {
+  const box = $("#sizer"); clear(box);
+  const xs = numIn(T.xStop), ref = refPrice();
+  if (T.side !== "buy" || !Number.isFinite(xs) || xs == null || ref == null) { box.hidden = true; return; }
+  const z = sizeByRule(ref, xs);
+  if (!z) { box.hidden = true; return; }
+  box.hidden = false;
+  const cur = numIn(T.qty);
+  box.append(h("span", null, `Your rule risks ${rules().risk_pct}% of the account (${usd0(z.risk)}) per trade. With the stop at ${px(xs)}, that's ${plural(z.byRisk, "share")}${z.capped ? `. Your buying power fits ${z.byCash}, so use that` : ""}.`));
+  if (z.n > 0 && cur !== z.n) box.append(h("button", { type: "button", class: "btn sm", onclick: () => { T.qty = String(z.n); syncTicketUI(); } }, `Use ${z.n}`));
+  else if (z.n > 0) box.append(h("span", { class: "pill ok" }, "✓ matches your rule"));
+}
+
+// Put values into the ticket (from a card, a standard, or a position) and bring the person to it.
+function fillTicket(v, words) {
+  T = { ...blankTicket(), ...v };
+  for (const k of ["qty", "limit", "stop", "xStop", "xTarget"]) if (T[k] == null) T[k] = ""; else T[k] = String(T[k]);
+  T.planWords = words || "";
+  setTab("trade", true); syncTicketUI();
+  if (T.symbol) lookup(true);
+  const card = $("#ticketCard"); try { card.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { card.scrollIntoView(); }
+}
+function fillFromSetup(view, base, via) {
+  const r = view.randy || {}, price = view.price, entry = r.entry, stop = r.stop, long = true;
+  const tg = (r.targets || []).filter((t) => t && t.price != null && !t.hit && !t.potential && (entry == null || t.price > entry)).sort((a, b) => a.price - b.price);
+  const v = { symbol: view.ticker, side: "buy", type: "market", tif: "day", plan: { source: "randy", setupId: base.id, entry: entry ?? null, stop: stop ?? null, targets: tg.map((t) => t.price), label: `${base.ticker} ${base.direction}${view !== base ? " via " + view.ticker : ""}` } };
+  if (entry != null && price != null) { if (entry > price * 1.0005) { v.type = "stop"; v.stop = entry; } else { v.type = "limit"; v.limit = entry; } v.tif = "gtc"; }
+  const ref = entry != null ? entry : price;
+  if (stop != null && ref != null && stop < ref) v.xStop = stop;
+  if (tg[0] && ref != null && tg[0].price > ref) v.xTarget = tg[0].price;
+  S.quote = null; T = { ...blankTicket(), ...v };
+  const z = sizeByRule(ref, stop != null && stop < ref ? stop : null);
+  if (z && z.n > 0) v.qty = z.n;
+  const words = [entry != null ? `entry ${px(entry)}` : "no entry price", stop != null ? `stop ${px(stop)}` : "no stop from Randy (set your own)", tg.length ? `target${tg.length > 1 ? "s" : ""} ${tg.slice(0, 3).map((t) => px(t.price)).join(", ")}` : "no target"].join(", ") + "." +
+    (via && via.words ? " " + via.words : "") + (v.type === "stop" ? " The price is below his entry, so this is a buy stop that triggers when it rises to his level." : v.type === "limit" ? " This is a limit buy at his entry." : "");
+  fillTicket(v, words);
+}
+
+async function lookup(quiet) {
+  const sym = T.symbol;
+  if (!/^[A-Z]{1,5}$/.test(sym)) { if (!quiet) toast("Type a stock or ETF symbol, like SPY.", { bad: true }); return; }
+  const btn = $("#tkLook"); btn.disabled = true;
+  try { const d = await api("quote", { symbol: sym }, 20000); if (T.symbol === sym) S.quote = d; syncTicketUI(); }
+  catch (e) { if (e.status !== 401) { S.quote = { symbol: sym, found: false, supported: false, reason: e.message }; syncTicketUI(); } }
+  finally { btn.disabled = false; }
+}
+
+// Wiring
+$("#tkSym").addEventListener("input", (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); e.target.value = v; if (v !== T.symbol) { T.symbol = v; S.quote = null; syncTicketUI(); } });
+$("#tkSym").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); lookup(); } });
+$("#tkLook").addEventListener("click", () => lookup());
+$("#tkQty").addEventListener("input", (e) => { T.qty = e.target.value; renderSizer(); });
+$("#tkLimit").addEventListener("input", (e) => { T.limit = e.target.value; renderSizer(); });
+$("#tkStop").addEventListener("input", (e) => { T.stop = e.target.value; renderSizer(); });
+$("#tkXStop").addEventListener("input", (e) => { T.xStop = e.target.value; renderSizer(); });
+$("#tkXTarget").addEventListener("input", (e) => { T.xTarget = e.target.value; });
+$("#tkType").addEventListener("change", (e) => { T.type = e.target.value; if (T.type === "oco" && T.tif === "day") T.tif = "gtc"; syncTicketUI(); });
+$("#tkTif").addEventListener("change", (e) => { T.tif = e.target.value; });
+$("#tkSide").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; T.side = b.dataset.v; if (T.side === "buy" && T.type === "oco") T.type = "market"; syncTicketUI(); });
+$("#tkClear").addEventListener("click", () => { T = blankTicket(); S.quote = null; syncTicketUI(); });
+function renderQuick() {
+  const box = clear($("#quick"));
+  for (const s of [...STANDARDS.map((x) => x.sym), "SPY"]) box.append(h("button", { type: "button", class: "chip", onclick: () => { T.symbol = s; S.quote = null; syncTicketUI(); lookup(true); } }, s));
+}
+
+function ticketBody() {
+  const bad = (m) => { throw new Error(m); };
+  if (!/^[A-Z]{1,5}$/.test(T.symbol)) bad("Type a stock or ETF symbol, like SPY.");
+  const qty = numIn(T.qty);
+  if (qty == null || Number.isNaN(qty) || !Number.isInteger(qty) || qty < 1) bad("Quantity must be a whole number of shares, 1 or more.");
+  const n = (v, label) => { const x = numIn(v); if (Number.isNaN(x)) bad(`${label} isn't a number.`); return x; };
+  const oco = T.side === "sell" && T.type === "oco";
+  const b = { symbol: T.symbol, side: T.side, qty, type: oco ? "limit" : T.type, tif: T.tif, plan: T.plan };
+  if (!oco && (T.type === "limit" || T.type === "stop_limit")) b.limit = n(T.limit, "The limit price");
+  if (!oco && (T.type === "stop" || T.type === "stop_limit")) b.stop = n(T.stop, "The stop price");
+  if (T.side === "buy") { const xs = n(T.xStop, "The stop-loss price"), xt = n(T.xTarget, "The target price"); if (xs != null || xt != null) b.exits = { stop: xs, target: xt }; }
+  if (oco) b.oco = { stop: n(T.xStop, "The stop price"), target: n(T.xTarget, "The target price") };
+  return b;
+}
+function orderLine(b) {
+  const side = b.side === "buy" ? "Buy" : "Sell";
+  if (b.oco) return `${side} ${b.qty} ${b.symbol}: sell at the stop ${px(b.oco.stop)} or the target ${px(b.oco.target)}, whichever comes first`;
+  const t = b.type === "market" ? "at the market price" : b.type === "limit" ? `limit ${px(b.limit)}` : b.type === "stop" ? `stop ${px(b.stop)}, then market` : `stop ${px(b.stop)}, then limit ${px(b.limit)}`;
+  return `${side} ${b.qty} ${b.symbol}, ${t}`;
+}
+let placing = false;
+$("#tk").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  let b; try { b = ticketBody(); } catch (err) { toast(err.message, { bad: true }); return; }
+  const go = $("#tkGo"); go.disabled = true;
+  try { const r = await api("preview", { ticket: b }, 30000); openReview(b, r); }
+  catch (err) { if (err.status !== 401) failToast(err); }
+  finally { go.disabled = false; }
+});
+
+function openReview(b, r) {
+  const c = r.check || { ok: false, errors: ["Couldn't check the order."], warnings: [], est: null }, est = c.est;
+  const row = (k, v, cl) => h("div", null, h("span", { class: "k" }, k), h("span", { class: "v " + (cl || "") }, v));
+  const rows = [row("Action", `${b.side === "buy" ? "Buy" : "Sell"} ${b.qty} ${b.symbol}`), row("Order", b.oco ? "Stop + target (OCO)" : TYPE_WORDS[b.type] + (b.type === "market" ? "" : b.type === "limit" ? ` ${px(b.limit)}` : b.type === "stop" ? ` ${px(b.stop)}` : ` ${px(b.stop)} / limit ${px(b.limit)}`)), row("Time in force", b.tif === "gtc" ? "Good till canceled" : "Day"), row("Price now", est ? usd(est.price) : r.price != null ? usd(r.price) : "—")];
+  if (b.exits) rows.push(row("Exits after the buy fills", [b.exits.stop != null ? `stop ${px(b.exits.stop)}` : null, b.exits.target != null ? `target ${px(b.exits.target)}` : null].filter(Boolean).join(" · ")));
+  if (b.oco) rows.push(row("Stop and target", `${px(b.oco.stop)} and ${px(b.oco.target)}`));
+  if (est) {
+    rows.push(row(b.side === "buy" ? "Estimated cost" : "Estimated proceeds", usd(est.cost)));
+    if (b.side === "buy") {
+      rows.push(row("Buying power after", usd(est.buyingPower - est.cost)));
+      rows.push(row("Risk at your stop", est.riskUsd != null ? `${usd(est.riskUsd)} (${est.riskPct}% of the account)` : "No stop, so no limit on the loss", est.riskUsd == null ? "warnc" : ""));
+      rows.push(row("Position size", est.positionPct != null ? `${est.positionPct}% of the account` : "—"));
+    }
+  }
+  const body = [h("div", { class: "rv" }, rows)];
+  if (r.open === false && c.ok) body.push(h("p", { class: "lead dim", style: "margin-top:10px" }, "The market is closed. This order will wait and be checked against prices when it opens."));
+  if (T.plan && T.plan.source === "randy") body.push(h("p", { class: "lead dim", style: "margin-top:10px" }, "This follows Randy's plan: " + (T.planWords || "")));
+  if (c.errors && c.errors.length) body.push(h("ul", { class: "msgs err" }, c.errors.map((x) => h("li", null, x))));
+  if (c.warnings && c.warnings.length) body.push(h("ul", { class: "msgs warn" }, c.warnings.map((x) => h("li", null, x))));
+  const msg = h("ul", { class: "msgs err", id: "placeErr", hidden: true });
+  body.push(msg);
+  const placeBtn = h("button", { type: "button", class: "btn grow", disabled: !c.ok, onclick: async () => {
+    if (placing) return; placing = true; placeBtn.disabled = true; placeBtn.textContent = "Placing…";
+    try {
+      const d = await api("place", { ticket: b }, 45000);
+      if (d.ok === false) { clear(msg).append(h("li", null, d.error || "That order couldn't be placed.")); msg.hidden = false; placeBtn.textContent = "Place practice order"; placeBtn.disabled = false; return; }
+      absorbState(d); closeSheet(); T = blankTicket(); S.quote = null; renderAll();
+      const pl = d.placed || {};
+      toast(pl.filled ? "Filled. It's in your portfolio." : pl.note || "Order placed. It's working.");
+    } catch (err) { if (err.status !== 401) { clear(msg).append(h("li", null, err.message)); msg.hidden = false; placeBtn.textContent = "Place practice order"; placeBtn.disabled = false; } }
+    finally { placing = false; }
+  } }, "Place practice order");
+  openSheet({ title: "Review your order", sub: "Practice account: no real money, no real order.", body, foot: [h("button", { type: "button", class: "btn ghost", onclick: closeSheet }, "Edit order"), placeBtn] });
+}
+
+// ═══ Working orders ═════════════════════════════════════════════════
+const ROLE_WORDS = { entry: "Entry", stop: "Stop-loss", target: "Target", exit: "Exit" };
+function orderWords(o) {
+  const t = o.type === "market" ? "market" : o.type === "limit" ? `limit ${px(o.limit)}` : o.type === "stop" ? `stop ${px(o.stop)}` : `stop ${px(o.stop)}, limit ${px(o.limit)}`;
+  return `${o.side === "buy" ? "Buy" : "Sell"} ${o.qty} ${o.symbol} · ${t} · ${o.tif === "gtc" ? "GTC" : "Day"}`;
+}
+function renderOrders() {
+  const box = $("#ordersBox"); if (typing(box)) return; clear(box);
+  const st = S.st; if (!st) return;
+  const live = st.orders.live;
+  if (!live.length) box.append(h("div", { class: "empty" }, "No working orders. Orders that fill show up under Portfolio; orders waiting for their price show here."));
+  const groups = [], byId = new Map();
+  for (const o of live) { if (o.groupId) { if (!byId.has(o.groupId)) { const g = []; byId.set(o.groupId, g); groups.push(g); } byId.get(o.groupId).push(o); } else groups.push([o]); }
+  for (const g of groups) {
+    const head = g.find((x) => x.role === "entry") || g[0];
+    const bracket = head.groupKind === "bracket", oco = head.groupKind === "oco";
+    const card = h("div", { class: "ogrp" });
+    card.append(h("div", { class: "oh" }, h("b", null, bracket ? `Buy ${head.qty} ${head.symbol} with exits` : oco ? `Stop and target on ${head.qty} ${head.symbol}` : `${head.side === "buy" ? "Buy" : "Sell"} ${head.qty} ${head.symbol}`),
+      h("span", { class: "pill " + (head.status === "pending" ? "" : "teal") }, bracket || oco ? "group" : "working"),
+      h("button", { type: "button", class: "btn sm ghost grow", onclick: () => confirmCancel(g, head) }, bracket || oco ? "Cancel all" : "Cancel")));
+    for (const o of g) {
+      card.append(h("div", { class: "oline" },
+        h("div", { class: "od" }, `${ROLE_WORDS[o.role] || ""}: ${orderWords(o)}`,
+          h("small", null, o.status === "pending" ? "Starts after the buy fills." : o.triggered ? "Stop was hit. Waiting for the limit price." : `Placed ${whenCT(o.createdAt)}`)),
+        h("button", { type: "button", class: "btn sm ghost", onclick: () => openChange(o) }, "Change")));
+    }
+    box.append(card);
+  }
+  const rec = st.orders.recent || [];
+  if (rec.length) {
+    const d = h("details", { class: "recent" }, h("summary", null, `Recent orders (${rec.length})`));
+    for (const o of rec) d.append(h("div", { class: "rrow" }, h("div", { class: "od" }, `${ROLE_WORDS[o.role] || ""}: ${orderWords(o)}`,
+      h("br"), h("small", null, o.status === "filled" ? `Filled at ${px(o.fillPrice)} · ${whenCT(o.filledAt)}` : `${o.status[0].toUpperCase() + o.status.slice(1)}${o.closedReason ? ": " + o.closedReason : ""}`))));
+    box.append(d);
+  }
+}
+function confirmCancel(g, head) {
+  const many = g.length > 1;
+  openSheet({ title: many ? "Cancel these orders?" : "Cancel this order?", sub: "Practice account.",
+    body: [h("p", { class: "lead" }, many ? "The buy and its exits are one group, so they cancel together:" : "This order will be canceled:"), h("ul", { class: "msgs" }, g.map((o) => h("li", null, orderWords(o))))],
+    foot: [h("button", { type: "button", class: "btn ghost", onclick: closeSheet }, "Keep it"), h("button", { type: "button", class: "btn danger grow", onclick: async (e) => {
+      const _b = e.currentTarget; _b.disabled = true;
+      try { const d = await api("cancel", { id: head.id }); if (d.ok === false) { toast(d.error || "Couldn't cancel that.", { bad: true }); return; } absorbState(d); closeSheet(); renderAll(); toast("Canceled."); }
+      catch (err) { if (err.status !== 401) failToast(err); } finally { _b.disabled = false; }
+    } }, many ? "Cancel them" : "Cancel order")] });
+}
+function openChange(o) {
+  const f = {}; const fields = [];
+  const inp = (key, label, val, step) => { const i = h("input", { type: "number", inputmode: key === "qty" ? "numeric" : "decimal", step: step || "0.01", min: "0", value: val == null ? "" : String(val) }); f[key] = i; fields.push(h("label", { class: "fld" }, label, i)); };
+  if (o.type === "limit" || o.type === "stop_limit") inp("limit", "Limit price", o.limit);
+  if (o.type === "stop" || o.type === "stop_limit") inp("stop", "Stop price", o.stop);
+  inp("qty", "Quantity (shares)", o.qty, "1");
+  const tif = h("select", null, h("option", { value: "day" }, "Day (ends at the close)"), h("option", { value: "gtc" }, "Good till canceled (up to 60 days)")); tif.value = o.tif; f.tif = tif;
+  fields.push(h("label", { class: "fld" }, "Time in force", tif));
+  const err = h("ul", { class: "msgs err", hidden: true });
+  const note = o.role === "stop" ? h("p", { class: "hint" }, "Moving a stop down counts against you in Lessons (it breaks the rule \"keep the stop you set\"). Moving it up to lock in profit doesn't.") : null;
+  openSheet({ title: "Change order", sub: orderWords(o), body: [h("div", { class: "formgrid" }, fields), note, err],
+    foot: [h("button", { type: "button", class: "btn ghost", onclick: closeSheet }, "Close"), h("button", { type: "button", class: "btn grow", onclick: async (e) => {
+      const patch = {};
+      for (const k of ["limit", "stop", "qty"]) if (f[k]) { const v = numIn(f[k].value); if (v == null || Number.isNaN(v)) { clear(err).append(h("li", null, `${k === "qty" ? "Quantity" : k === "limit" ? "The limit price" : "The stop price"} needs a number.`)); err.hidden = false; return; } if (v !== o[k]) patch[k] = v; }
+      if (f.tif.value !== o.tif) patch.tif = f.tif.value;
+      if (!Object.keys(patch).length) { closeSheet(); return; }
+      const _b = e.currentTarget; _b.disabled = true;
+      try { const d = await api("change", { id: o.id, patch }); if (d.ok === false) { clear(err).append(h("li", null, d.error || "That change wasn't accepted.")); err.hidden = false; return; } absorbState(d); closeSheet(); renderAll(); toast("Order changed."); }
+      catch (er) { if (er.status !== 401) { clear(err).append(h("li", null, er.message)); err.hidden = false; } } finally { _b.disabled = false; }
+    } }, "Save change")] });
+}
+
+// ═══ Portfolio ═══════════════════════════════════════════════════════
+const PALETTE = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
+
+// A small two-line chart (pure SVG): `series` = [{ label, cls, pts: [{ x: "2026-12-01", y: 123 }] }], same x for every series.
+function lineChart(series, { fmt = usd0, aria = "Chart" } = {}) {
+  const W = 600, H = 220, L = 52, R = 70, Tp = 14, B = 26;
+  const xs = [...new Set(series.flatMap((s) => s.pts.map((p) => p.x)))].sort();
+  if (xs.length < 2) return null;
+  const ys = series.flatMap((s) => s.pts.map((p) => p.y)).filter((y) => y != null && isFinite(y));
+  let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  const X = (x) => L + ((xs.indexOf(x)) / (xs.length - 1)) * (W - L - R), Y = (y) => Tp + (1 - (y - lo) / (hi - lo)) * (H - Tp - B);
+  const svg = sv("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": aria, preserveAspectRatio: "xMidYMid meet" });
+  for (let i = 0; i < 4; i++) { const y = lo + ((hi - lo) * i) / 3; svg.append(sv("line", { class: "grid", x1: L, x2: W - R, y1: Y(y), y2: Y(y) }), sv("text", { x: L - 6, y: Y(y) + 4, "text-anchor": "end" }, fmt(y))); }
+  svg.append(sv("text", { x: L, y: H - 6, "text-anchor": "start" }, dayShort(xs[0])), sv("text", { x: W - R, y: H - 6, "text-anchor": "end" }, dayShort(xs[xs.length - 1])));
+  series.forEach((s, i) => {
+    const pts = s.pts.filter((p) => p.y != null && isFinite(p.y));
+    if (!pts.length) return;
+    svg.append(sv("polyline", { class: i === 0 ? "l1" : "l2", points: pts.map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ") }));
+    const last = pts[pts.length - 1];
+    svg.append(sv("circle", { cx: X(last.x), cy: Y(last.y), r: 3.5, fill: i === 0 ? "var(--teal)" : "var(--faint)" }),
+      sv("text", { class: i === 0 ? "lab1" : "lab2", x: X(last.x) + 7, y: Y(last.y) + (i === 0 ? -2 : 11) }, s.label));
+  });
+  return svg;
+}
+
+function renderPort() {
+  const box = $("#portBox"); if (typing(box)) return; clear(box);
+  const st = S.st; if (!st) { box.append(h("div", { class: "loading" }, "Loading…", h("i"))); return; }
+  const sm = st.summary, R = rules();
+
+  // Positions
+  const sec1 = h("div", { class: "sec" }, h("h2", null, "Positions"));
+  if (!sm.positions.length) sec1.append(h("div", { class: "empty" }, "No open positions yet. Place a practice order on the Trade tab, and it shows up here once it fills."));
+  for (const p of sm.positions) {
+    const pos = h("div", { class: "pos" });
+    pos.append(h("div", { class: "l1" }, h("span", { class: "tk" }, p.symbol), h("span", { class: "dim" }, `${p.qty} shares`),
+      h("span", { class: "pl " + cls(p.unrealized) }, `${usdS(p.unrealized)} (${pctS(p.unrealizedPct)})`)));
+    pos.append(h("div", { class: "kv" },
+      h("div", null, h("span", { class: "k" }, "Value"), h("span", { class: "v" }, usd(p.value))),
+      h("div", null, h("span", { class: "k" }, "Price"), h("span", { class: "v" }, px(p.price))),
+      h("div", null, h("span", { class: "k" }, "Your average"), h("span", { class: "v" }, px(p.avg))),
+      h("div", null, h("span", { class: "k" }, "Of the account"), h("span", { class: "v" }, p.pctOfEquity == null ? "—" : p.pctOfEquity + "%")),
+      h("div", null, h("span", { class: "k" }, "Stop"), h("span", { class: "v" }, p.stop == null ? "none" : px(p.stop))),
+      h("div", null, h("span", { class: "k" }, "Lose at the stop"), h("span", { class: "v" }, p.riskUsd == null ? "—" : usd(p.riskUsd)))));
+    if (p.unprotected > 0) pos.append(h("div", { class: "nostop" }, p.protectedQty > 0 ? `${plural(p.unprotected, "share")} of ${p.qty} have no stop order.` : "No stop order protects this position. Nothing limits the loss."));
+    pos.append(h("div", { class: "acts" },
+      p.unprotected > 0 ? h("button", { type: "button", class: "btn sm", onclick: () => fillTicket({ symbol: p.symbol, side: "sell", type: "oco", tif: "gtc", qty: p.unprotected, xStop: p.plan && p.plan.stop != null && p.plan.stop < (p.price || Infinity) ? p.plan.stop : "", xTarget: p.plan && p.plan.targets && p.plan.targets[0] > (p.price || 0) ? p.plan.targets[0] : "", plan: p.plan && p.plan.source === "randy" ? p.plan : null }, p.plan && p.plan.source === "randy" ? "Your plan from Randy is still attached." : "") }, "Add stop + target") : null,
+      h("button", { type: "button", class: "btn sm ghost", onclick: () => fillTicket({ symbol: p.symbol, side: "sell", type: "market", qty: p.qty }) }, "Sell all")));
+    sec1.append(pos);
+  }
+  box.append(sec1);
+
+  // Allocation and open risk
+  if (sm.equity > 0) {
+    const items = [{ name: "Cash", value: sm.cash, color: "var(--line2)" }, ...sm.positions.map((p, i) => ({ name: p.symbol, value: p.value, color: PALETTE[i % PALETTE.length] }))].filter((x) => x.value > 0);
+    const card = h("div", { class: "card" }, h("h3", null, "Where the money is"));
+    card.append(h("div", { class: "alloc", role: "img", "aria-label": items.map((x) => `${x.name} ${((x.value / sm.equity) * 100).toFixed(0)} percent`).join(", ") }, items.map((x) => h("i", { style: `width:${(x.value / sm.equity) * 100}%;background:${x.color}` }))));
+    card.append(h("ul", { class: "legend" }, items.map((x) => h("li", null, h("span", { class: "sw", style: `background:${x.color}` }), h("span", { class: "nm" }, x.name), h("span", null, `${usd0(x.value)} · ${((x.value / sm.equity) * 100).toFixed(1)}%`)))));
+    box.append(card);
+    const cap = R.risk_pct * R.max_positions, used = sm.openRiskPct || 0, hot = used > cap;
+    const un = sm.positions.reduce((a, p) => a + p.unprotected, 0);
+    box.append(h("div", { class: "card" }, h("h3", null, "Risk if every stop is hit"),
+      h("p", { class: "sub" }, sm.positions.length ? `You'd lose about ${usd0(sm.openRisk)} (${used}% of the account). Your rules (${R.risk_pct}% a trade, ${R.max_positions} at a time) allow up to about ${cap}%.` : "No open positions, so nothing is at risk."),
+      h("div", { class: "meter" + (hot ? " hot" : ""), role: "img", "aria-label": `${used} percent of the account is at risk; the rules allow about ${cap} percent` }, h("i", { style: `width:${Math.min(100, cap > 0 ? (used / cap) * 100 : 0)}%` })),
+      un > 0 ? h("p", { class: "sub warnc", style: "margin-top:8px" }, `${plural(un, "share")} without a stop aren't counted above.`) : null));
+  }
+
+  // Account against SPY
+  const spyStart = st.spy && st.spy.start, snaps = st.snapshots || [];
+  const chart = snaps.length >= 2 ? lineChart([
+    { label: "You", pts: snaps.map((s) => ({ x: s.day, y: s.equity })) },
+    { label: "SPY", pts: snaps.map((s) => ({ x: s.day, y: spyStart && s.spy ? (s.spy / spyStart) * st.account.startCash : null })) },
+  ], { aria: "Your account value compared with the S&P 500 fund SPY, both starting at the same amount" }) : null;
+  const cc = h("div", { class: "card" }, h("h3", null, "Your account against SPY"), h("p", { class: "sub" }, "SPY is a fund that follows the S&P 500. The dashed line is what the same starting money would be if you'd bought SPY and done nothing."));
+  if (chart) cc.append(chart, h("p", { class: "cap" }, "One point a day, from the days you opened this page."));
+  else cc.append(h("p", { class: "cap", style: "margin-top:8px" }, "The chart starts once there are two days of history. Open this page on a second day and it appears."));
+  box.append(cc);
+
+  // Rules
+  box.append(rulesCard(st));
+  box.append(howItWorks());
+  box.append(h("div", { class: "sec" }, h("h2", null, "Start over"), h("p", { class: "sub" }, `Throws away every practice order, trade, lesson and the TSP sleeve, and begins again with a fresh ${usd0(st.account.startCash)}.`),
+    h("button", { type: "button", class: "btn ghost", onclick: confirmReset }, "Start over…")));
+}
+
+function rulesCard(st) {
+  const R = rules();
+  const fields = {};
+  const mk = (key, label, val, hint, step = "any") => { const i = h("input", { type: "number", inputmode: "decimal", step, value: String(val) }); fields[key] = i; return h("label", { class: "fld" }, label, i, hint ? h("span", { class: "hint" }, hint) : null); };
+  const form = h("form", { class: "card", autocomplete: "off" },
+    h("h3", null, "My rules"),
+    h("p", { class: "sub" }, "Written down before you trade, then checked on every trade. A trade that breaks them still happens; it shows up in Lessons as one that didn't follow your plan."),
+    h("div", { class: "formgrid" },
+      h("div", { class: "row2" }, mk("risk_pct", "Risk per trade (%)", R.risk_pct, "of the account, at your stop"), mk("max_positions", "Positions at once", R.max_positions, "", "1")),
+      mk("max_position_pct", "Most in one position (%)", R.max_position_pct, "of the account"),
+      h("h4", { style: "font-size:13px;margin-top:6px" }, "What counts as ready for real money"),
+      h("div", { class: "row2" }, mk("g_trades", "Closed trades", R.grad.trades, "", "1"), mk("g_discipline", "Followed my rules (%)", R.grad.discipline)),
+      h("div", { class: "row2" }, mk("g_avg_r", "Average result above (R)", R.grad.avg_r, "R = one risked amount"), mk("g_dd", "Biggest fall at most (%)", R.grad.max_dd_pct))),
+    h("div", { class: "acts", style: "margin-top:12px" }, h("button", { type: "submit", class: "btn" }, "Save rules")));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = (k) => numIn(fields[k].value);
+    for (const k of Object.keys(fields)) if (v(k) == null || Number.isNaN(v(k))) { toast("Every rule needs a number.", { bad: true }); return; }
+    const btn = $("button[type=submit]", form); btn.disabled = true;
+    try { const d = await api("rules", { rules: { risk_pct: v("risk_pct"), max_positions: v("max_positions"), max_position_pct: v("max_position_pct"), grad: { trades: v("g_trades"), discipline: v("g_discipline"), avg_r: v("g_avg_r"), max_dd_pct: v("g_dd") } } }); absorbState(d); renderAll(); toast("Rules saved."); }
+    catch (err) { if (err.status !== 401) failToast(err); } finally { btn.disabled = false; }
+  });
+  return form;
+}
+
+function howItWorks() {
+  const d = h("details", { class: "how" }, h("summary", null, "How the practice account works"));
+  const sec = (t, ...items) => d.append(h("h4", null, t), h("ul", null, items.map((x) => h("li", null, x))));
+  sec("It copies a Schwab cash account", "You can buy and sell stocks and ETFs you can pay for. No margin, no short selling, no options in this version.", "To practice a short idea, buy an inverse ETF (like SKF or SQQQ). That's an ordinary buy.");
+  sec("Orders", "Market, limit, stop and stop limit, Day or good-till-canceled (a GTC order ends after 60 days).", "Bracket: a buy with a stop-loss and a profit target that start only after the buy fills. If one exit fills, the other cancels.", "Stop + target (OCO) on shares you already own works the same way.", "Cash for working buy orders is held, and so are shares for working sell orders, so you can't spend the same money twice.");
+  sec("How fills are decided", "Prices come from Yahoo, in 5-minute bars (open, high, low, close). An order is checked against every bar since you placed it, even while this page was closed.", "A market order fills at the last price while the market is open, or at the first price of the next session. A limit buy fills when the price trades down to your limit (at the open if it gaps below).", "A sell stop fills when the price trades down to it, or at the open if the price gaps below it. If a stop and a target are both touched in the same 5 minutes, the stop counts first, which is the cautious choice.");
+  sec("What isn't modeled", "Fees (Schwab's online stock and ETF trades are $0 commission), slippage, partial fills, waiting for cash to settle, after-hours trading, dividends and splits. Real fills can be a little worse, especially in thin trading.");
+  sec("What \"followed my rules\" means", "A stop order was in place within 15 minutes of the buy. The stop wasn't moved down or removed. The size risked no more than your rule (+10%). With Randy's plan: you paid no more than 1% above his entry. And you exited at the stop or target, not by hand.");
+  return d;
+}
+
+function confirmReset() {
+  openSheet({ title: "Start over?", sub: "This can't be undone.", body: [h("p", { class: "lead" }, "Every practice order, trade, lesson, snapshot and your TSP sleeve will be erased, and the account starts again with fresh money. Your real accounts are never touched.")],
+    foot: [h("button", { type: "button", class: "btn ghost", onclick: closeSheet }, "Keep my account"), h("button", { type: "button", class: "btn danger grow", onclick: async (e) => {
+      const _b = e.currentTarget; _b.disabled = true;
+      try { await api("reset", { confirm: "RESET" }); S.st = null; S.tsp = null; S.tspTried = false; S.evLog = []; S.quote = null; T = blankTicket(); closeSheet(); renderAll(); await loadState(); toast("Fresh start."); }
+      catch (err) { if (err.status !== 401) failToast(err); } finally { _b.disabled = false; }
+    } }, "Yes, erase and start over")] });
+}
+
+// ═══ Lessons ═════════════════════════════════════════════════════════
+const TAG_WORDS = { followed_plan: "Followed my plan", chased_entry: "Chased the entry", no_stop: "No stop", moved_stop: "Moved my stop", too_big: "Too big", cut_early: "Sold too early", held_too_long: "Held too long", fomo: "FOMO", good_patience: "Waited for my price", news_surprise: "News surprised me" };
+const FLAG_WORDS = { stop_set: "Stop set", stop_kept: "Stop kept", sized_ok: "Size within rule", entry_ok: "Entry near Randy's", exit_planned: "Exited at stop or target" };
+const planText = (pl) => (pl ? [pl.entry != null ? `entry ${px(pl.entry)}` : null, pl.stop != null ? `stop ${px(pl.stop)}` : null, pl.targets && pl.targets.length ? `targets ${pl.targets.map(px).join(", ")}` : null].filter(Boolean).join(", ") : "");
+
+function renderLessons() {
+  const box = $("#lessBox"); if (typing(box)) return; clear(box);
+  const st = S.st; if (!st) { box.append(h("div", { class: "loading" }, "Loading…", h("i"))); return; }
+  const k = st.stats, closed = st.trades.closed, open = st.trades.open;
+
+  // Scoreboard
+  const sc = h("div", { class: "card" }, h("h2", null, "Scoreboard"));
+  if (!k.closed) sc.append(h("p", { class: "sub" }, "No finished trades yet. The numbers start once a trade closes, at its stop, its target, or when you sell."));
+  else {
+    const tile = (a, b, c, cl) => h("div", null, h("span", { class: "k" }, a), h("span", { class: "v " + (cl || "") }, b), c ? h("span", { class: "s" }, c) : null);
+    sc.append(h("div", { class: "stat-grid" },
+      tile("Finished trades", String(k.closed), `${k.wins} won, ${k.losses} lost`),
+      tile("Win rate", k.winRate == null ? "—" : k.winRate + "%", "how often a trade made money"),
+      tile("Average win", usd(k.avgWin), k.avgLoss != null ? `average loss ${usd(k.avgLoss)}` : ""),
+      tile("Win ÷ loss size", k.payoff == null ? "—" : k.payoff + "×", "bigger than 1 means wins outsize losses"),
+      tile("Average result", rr(k.avgR), "R = the amount you risked", cls(k.avgR)),
+      tile("Followed my rules", k.discipline == null ? "—" : k.discipline + "%", "of finished trades"),
+      tile("Biggest fall", k.maxDrawdownPct + "%", "from the account's high"),
+      tile("Total made or lost", usdS(k.totalRealized), "on finished trades", cls(k.totalRealized))));
+    const fr = k.flagRates || {}, bits = Object.keys(FLAG_WORDS).filter((x) => fr[x] != null).map((x) => `${FLAG_WORDS[x]}: ${fr[x]}%`);
+    if (bits.length) sc.append(h("p", { class: "cap" }, "How often you did each thing right: " + bits.join(" · ")));
+  }
+  box.append(sc);
+
+  // Ready for real money?
+  const gr = k.graduation, R = rules();
+  const gc = h("div", { class: "card" }, h("h2", null, "Ready for real money?"), h("p", { class: "sub" }, "Your own checks, set in Portfolio under My rules. They test habits, not luck."));
+  gc.append(h("ul", { class: "grad" }, gr.checks.map((c) => h("li", { class: c.ok ? "ok" : "" }, h("span", { class: "mk", "aria-hidden": "true" }, c.ok ? "✓" : "·"), h("span", { class: "t" }, c.label, h("small", null, `You: ${c.have} · Needed: ${c.need}`), h("span", { class: "vh", style: "position:absolute;left:-9999px" }, c.ok ? " (met)" : " (not yet)"))))));
+  gc.append(h("p", { class: "verdict" + (gr.ready ? " ready" : "") }, gr.ready ? "You've met every check you set. That's a good sign about your habits, not a promise about real results. If you go real, many people start with a small amount and the same rules." : `Not yet: ${plural(gr.checks.filter((c) => !c.ok).length, "check")} left. Keep following the plan.`));
+  box.append(gc);
+
+  // Open trades (can't be reviewed yet)
+  if (open.length) {
+    const sec = h("div", { class: "sec" }, h("h2", null, "Still open"), h("p", { class: "sub" }, "You can review a trade once it closes."));
+    for (const t of open) sec.append(tradeCard(t, false));
+    box.append(sec);
+  }
+  // Finished trades: not yet reviewed first
+  const sec = h("div", { class: "sec" }, h("h2", null, "Finished trades"), h("p", { class: "sub" }, "The facts are filled in for you. Add what you were thinking, then what you'll do next time. That is the lesson."));
+  if (!closed.length) sec.append(h("div", { class: "empty" }, "Nothing here yet."));
+  const sorted = [...closed].sort((a, b) => (a.lesson ? 1 : 0) - (b.lesson ? 1 : 0) || (b.closedAt || 0) - (a.closedAt || 0));
+  for (const t of sorted) sec.append(tradeCard(t, true));
+  box.append(sec);
+}
+
+function tradeCard(t, closed) {
+  const card = h("div", { class: "trade", id: "tr-" + t.id });
+  const exitWord = t.exitKind === "stop" ? "stopped out" : t.exitKind === "target" ? "hit the target" : t.exitKind === "manual" ? "sold by hand" : "";
+  card.append(h("div", { class: "l1" }, h("span", { class: "tk" }, t.symbol), closed ? h("span", { class: "pill " + (t.realized >= 0 ? "ok" : "warn") }, exitWord || "closed") : h("span", { class: "pill teal" }, "open"),
+    h("span", { class: "pl " + cls(closed ? t.realized : 0) }, closed ? `${usdS(t.realized)}${t.r != null ? " · " + rr(t.r) : ""}` : `${t.qtyOpen} shares`)));
+  card.append(h("div", { class: "when" }, `${closed ? `${dayCT(t.openedAt)} to ${dayCT(t.closedAt)}` : "Opened " + dayCT(t.openedAt)}${t.plan && t.plan.source === "randy" ? " · Randy's plan" : ""}`));
+  if (closed) {
+    const fl = t.flags || {}, chips = Object.keys(FLAG_WORDS).filter((k) => fl[k] != null).map((k) => h("span", { class: "pill " + (fl[k] ? "ok" : "warn") }, (fl[k] ? "✓ " : "✗ ") + FLAG_WORDS[k]));
+    if (chips.length) card.append(h("div", { class: "flags" }, chips));
+  }
+  card.append(h("ul", { class: "facts" }, (t.facts || []).map((f) => h("li", null, f))));
+  if (!closed) return card;
+  if (t.lesson && !(S.lf[t.id] && S.lf[t.id].edit)) {
+    const L = t.lesson;
+    card.append(h("div", { class: "lsaved" },
+      L.tags && L.tags.length ? h("div", { class: "flags" }, L.tags.map((x) => h("span", { class: "pill teal" }, TAG_WORDS[x] || x))) : null,
+      L.plan_said ? h("p", null, h("b", null, "The plan said: "), L.plan_said) : null, L.did ? h("p", null, h("b", null, "What I did: "), L.did) : null, L.next ? h("p", null, h("b", null, "Next time: "), L.next) : null,
+      h("button", { type: "button", class: "btn link", onclick: () => { S.lf[t.id] = { edit: true }; renderLessons(); } }, "Edit")));
+    return card;
+  }
+  const L = t.lesson || {}, lf = S.lf[t.id] || (S.lf[t.id] = {});
+  const tags = new Set(lf.tags || L.tags || []);
+  const a1 = h("textarea", { rows: "2", placeholder: "What was the setup, and what did you plan to do?" }); a1.value = lf.plan_said ?? L.plan_said ?? planText(t.plan);
+  const a2 = h("textarea", { rows: "2", placeholder: "What did you actually do? Anything different from the plan?" }); a2.value = lf.did ?? L.did ?? "";
+  const a3 = h("textarea", { rows: "2", placeholder: "One thing you'll do differently, or keep doing." }); a3.value = lf.next ?? L.next ?? "";
+  a1.addEventListener("input", () => { lf.plan_said = a1.value; }); a2.addEventListener("input", () => { lf.did = a2.value; }); a3.addEventListener("input", () => { lf.next = a3.value; });
+  const chipRow = h("div", { class: "chips", role: "group", "aria-label": "What happened" });
+  for (const tg of (S.st.lessonTags || Object.keys(TAG_WORDS))) {
+    const c = h("button", { type: "button", class: "chip", "aria-pressed": String(tags.has(tg)), onclick: () => { if (tags.has(tg)) tags.delete(tg); else tags.add(tg); lf.tags = [...tags]; c.setAttribute("aria-pressed", String(tags.has(tg))); } }, TAG_WORDS[tg] || tg);
+    chipRow.append(c);
+  }
+  card.append(h("div", { class: "lform" }, h("h4", null, "What happened? (tap any that fit)"), chipRow,
+    h("label", { class: "fld" }, "What the plan said", a1), h("label", { class: "fld" }, "What I did", a2), h("label", { class: "fld" }, "What I'll do next time", a3),
+    h("div", { class: "acts" }, h("button", { type: "button", class: "btn", onclick: async (e) => {
+      const _b = e.currentTarget; _b.disabled = true;
+      try { const d = await api("lesson", { tradeId: t.id, tags: [...tags], plan_said: a1.value, did: a2.value, next: a3.value }); delete S.lf[t.id]; absorbState(d); renderAll(); toast("Lesson saved."); }
+      catch (err) { if (err.status !== 401) failToast(err); } finally { _b.disabled = false; }
+    } }, "Save lesson"), L.reviewedAt ? h("button", { type: "button", class: "btn ghost", onclick: () => { delete S.lf[t.id]; renderLessons(); } }, "Cancel") : null)));
+  return card;
+}
+
+// ═══ TSP sleeve ═══════════════════════════════════════════════════════
+// A second practice portfolio of the five TSP funds. Real TSP prices aren't available to this page, so the funds are followed by stand-ins
+// (the server says which); the balance is practice money. Moves are priced at a day's close, like the real TSP.
+const FUNDS = ["G", "F", "C", "S", "I"];
+const allocText = (a) => (a ? FUNDS.filter((f) => a[f] > 0).map((f) => `${f} ${+a[f].toFixed(1)}%`).join(", ") : "—");
+async function loadTsp() {
+  S.tspTried = true; if (S.tspLoading) return; S.tspLoading = true; renderTsp();
+  try { const d = await api("tsp", {}, 60000); S.tsp = d; S.tspErr = d.error || ""; }
+  catch (e) { if (e.status === 401) return; S.tspErr = e.message; }
+  finally { S.tspLoading = false; }
+  renderTsp();
+}
+function allocInputs(vals) {
+  const inputs = {}, row = h("div", { class: "alrow" });
+  for (const f of FUNDS) { const i = h("input", { type: "number", inputmode: "decimal", step: "0.1", min: "0", max: "100", value: String(vals && vals[f] != null ? +Number(vals[f]).toFixed(1) : 0), "aria-label": `${f} Fund percent` }); inputs[f] = i; row.append(h("label", { class: "fld" }, f + " Fund", i)); }
+  const sum = h("p", { class: "alsum" });
+  const upd = () => { const t = FUNDS.reduce((a, f) => a + (Number(inputs[f].value) || 0), 0), ok = Math.abs(t - 100) <= 0.5; sum.className = "alsum " + (ok ? "gainc" : "warnc"); sum.textContent = ok ? `Total ${+t.toFixed(1)}% ✓` : `Total ${+t.toFixed(1)}%. The five have to add up to 100.`; };
+  for (const f of FUNDS) inputs[f].addEventListener("input", upd); upd();
+  const read = () => { const o = {}; for (const f of FUNDS) { const n = numIn(inputs[f].value); o[f] = n == null || Number.isNaN(n) ? 0 : n; } return o; };
+  return { row, sum, read, inputs };
+}
+function renderTsp() {
+  const box = $("#tspBox"); if (typing(box)) return; clear(box);
+  if (!S.tspTried) return;
+  const intro = h("div", { class: "card" }, h("h2", null, "TSP practice"), h("p", { class: "sub" }, "Your TSP is your biggest portfolio, so it gets its own practice sleeve: the five funds, with your split, moves, and a straight comparison against doing nothing. Practice money only; nothing here touches your real TSP."));
+  if (S.tspLoading && !S.tsp) { box.append(intro, h("div", { class: "loading" }, "Getting fund prices…", h("i"))); return; }
+  if (S.tspErr && (!S.tsp || !S.tsp.setup)) { box.append(intro, h("div", { class: "errbox" }, h("span", null, S.tspErr), h("button", { type: "button", class: "btn sm", onclick: loadTsp }, "Try again"))); return; }
+  const d = S.tsp;
+  if (!d) return;
+  if (!d.setup) { box.append(intro, tspSetupCard(d)); return; }
+  box.append(intro);
+  if (S.tspErr) box.append(h("div", { class: "errbox" }, h("span", null, S.tspErr), h("button", { type: "button", class: "btn sm", onclick: loadTsp }, "Try again")));
+  if (d.value == null) { box.append(h("div", { class: "empty" }, "No prices yet for the start day. Check back after the market closes.")); box.append(tspNotes(d)); return; }
+
+  // The number, and the line
+  const card = h("div", { class: "card" }, h("h3", null, "Your balance"));
+  const diff = d.diff;
+  card.append(h("div", { class: "stat-grid" },
+    h("div", null, h("span", { class: "k" }, "Practice balance"), h("span", { class: "v" }, usd0(d.value)), h("span", { class: "s" }, `as of ${dayShort(d.lastDay)}`)),
+    h("div", null, h("span", { class: "k" }, "If you'd stayed put"), h("span", { class: "v" }, usd0(d.hold)), h("span", { class: "s" }, `the starting split, never changed`)),
+    h("div", null, h("span", { class: "k" }, "Your moves made"), h("span", { class: "v " + cls(diff) }, usdS(diff == null ? null : Math.round(diff))), h("span", { class: "s" }, diff == null ? "" : diff >= 0 ? "ahead of staying put" : "behind staying put")),
+    h("div", null, h("span", { class: "k" }, "Since the start"), h("span", { class: "v " + cls(d.value - d.base) }, pctS(((d.value - d.base) / d.base) * 100)), h("span", { class: "s" }, `from ${usd0(d.base)} on ${dayShort(d.startedDay)}`))));
+  const ch = d.points && d.points.length >= 2 ? lineChart([{ label: "Yours", pts: d.points.map((p) => ({ x: p.day, y: p.value })) }, { label: "Stayed put", pts: d.points.map((p) => ({ x: p.day, y: p.hold })) }], { aria: "Your TSP practice balance compared with leaving the starting split alone" }) : null;
+  if (ch) card.append(ch); else card.append(h("p", { class: "cap", style: "margin-top:8px" }, "The line appears after a second trading day."));
+  box.append(card);
+
+  // Funds
+  const fc = h("div", { class: "card" }, h("h3", null, "Where it is now"));
+  fc.append(h("div", { class: "funds" }, FUNDS.map((f) => h("div", { class: "fund" }, h("span", { class: "k" }, f + " Fund"), h("span", { class: "nm" }, d.names[f]),
+    h("span", { class: "v" }, `${+(d.alloc ? d.alloc[f] : 0).toFixed(1)}%`), h("span", { class: "s" }, usd0(d.fundValues ? d.fundValues[f] : 0)),
+    h("span", { class: "s " + cls(d.fundSince && d.fundSince[f]) }, `${pctS(d.fundSince ? d.fundSince[f] : null)} since start`)))));
+  box.append(fc);
+
+  // Move money
+  const mv = allocInputs(d.alloc);
+  const note = h("textarea", { rows: "2", placeholder: "Why are you moving? (your reasoning, so you can judge it later)" });
+  const form = h("form", { class: "card", autocomplete: "off" }, h("h3", null, "Move money between funds"),
+    h("p", { class: "sub" }, `Type the new split. ${d.movesThisMonth} of ${d.freeMoves} free moves used this month. After ${d.freeMoves}, the TSP only lets money move into the G Fund.`),
+    h("div", { class: "formgrid" }, mv.row, mv.sum, h("label", { class: "fld" }, "Your reason", note),
+      h("p", { class: "hint" }, `A move made now is priced at the close of ${dayShort(d.nextDay)}. Before noon Eastern on a trading day counts for that day; later counts for the next trading day.`)),
+    h("div", { class: "acts", style: "margin-top:12px" }, h("button", { type: "submit", class: "btn" }, "Make this move")));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); if (S.tspBusy) return;
+    const to = mv.read(), t = FUNDS.reduce((a, f) => a + to[f], 0);
+    if (Math.abs(t - 100) > 0.5) { toast("The five percentages have to add up to 100.", { bad: true }); return; }
+    S.tspBusy = true; const btn = $("button[type=submit]", form); btn.disabled = true;
+    try { const r = await api("tsp_move", { to, note: note.value }, 60000); if (r.ok === false) { toast(r.error || "That move wasn't accepted.", { bad: true }); return; } S.tsp = r; S.tspErr = r.error || ""; renderTsp(); toast(r.warning || "Move recorded. It's priced at the close."); }
+    catch (err) { if (err.status !== 401) failToast(err); } finally { S.tspBusy = false; btn.disabled = false; }
+  });
+  box.append(form);
+
+  // Moves so far
+  const mvs = d.moves || [];
+  const hc = h("div", { class: "card" }, h("h3", null, "Your moves"));
+  if (!mvs.length) hc.append(h("p", { class: "sub" }, "None yet. You start with the split you chose: " + allocText(d.initialAlloc) + "."));
+  for (const m of mvs) {
+    hc.append(h("div", { class: "mv" }, h("div", { class: "od" }, `${allocText(m.to)}`, h("small", null, `${m.status === "done" ? "Priced " + dayShort(m.effectiveDay) + (m.valueAtMove != null ? ` at ${usd0(m.valueAtMove)}` : "") : m.status === "pending" ? "Waiting to be priced at the close of " + dayShort(m.effectiveDay) : "Not allowed"}${m.from ? " · from " + allocText(m.from) : ""}${m.note ? " · “" + m.note + "”" : ""}${m.reason ? " · " + m.reason : ""}`)),
+      h("span", { class: "pill " + (m.status === "done" ? "ok" : m.status === "pending" ? "teal" : "warn") }, m.status === "done" ? "done" : m.status === "pending" ? "waiting" : "refused"),
+      m.status === "pending" ? h("button", { type: "button", class: "btn sm ghost", onclick: async (e) => { const _b = e.currentTarget; _b.disabled = true; try { const r = await api("tsp_cancel", { id: m.id }, 60000); S.tsp = r; renderTsp(); toast("Move canceled."); } catch (err) { if (err.status !== 401) failToast(err); } finally { _b.disabled = false; } } }, "Cancel") : null));
+  }
+  box.append(hc, tspNotes(d));
+}
+function tspSetupCard(d) {
+  const al = allocInputs({ G: 20, F: 20, C: 20, S: 20, I: 20 });
+  const base = h("input", { type: "number", inputmode: "decimal", step: "1000", min: "1000", value: "100000" });
+  const gr = h("input", { type: "number", inputmode: "decimal", step: "0.1", min: "0", max: "15", value: "4" });
+  const form = h("form", { class: "card", autocomplete: "off" }, h("h3", null, "Start your TSP practice"),
+    h("p", { class: "sub" }, "Pick a starting split. Type the one your real TSP uses if you want this to follow the same habits."),
+    h("div", { class: "formgrid" }, al.row, al.sum,
+      h("div", { class: "row2" }, h("label", { class: "fld" }, "Practice balance ($)", base, h("span", { class: "hint" }, "Any round number. You never have to type your real balance.")), h("label", { class: "fld" }, "G Fund rate (% a year)", gr, h("span", { class: "hint" }, "A guess; the real rate changes monthly."))),
+      h("p", { class: "hint" }, "From the day you start, the balance follows these funds forward in time, so it takes real market days to show anything.")),
+    h("div", { class: "acts", style: "margin-top:12px" }, h("button", { type: "submit", class: "btn" }, "Start TSP practice")));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault(); if (S.tspBusy) return;
+    const a = al.read(), t = FUNDS.reduce((x, f) => x + a[f], 0), b = numIn(base.value), g = numIn(gr.value);
+    if (Math.abs(t - 100) > 0.5) { toast("The five percentages have to add up to 100.", { bad: true }); return; }
+    if (b == null || Number.isNaN(b) || g == null || Number.isNaN(g)) { toast("The balance and the G Fund rate need numbers.", { bad: true }); return; }
+    S.tspBusy = true; const btn = $("button[type=submit]", form); btn.disabled = true;
+    try { const r = await api("tsp_setup", { alloc: a, base: b, g_rate: g }, 60000); S.tsp = r; S.tspErr = r.error || ""; renderTsp(); toast("TSP practice started."); }
+    catch (err) { if (err.status !== 401) failToast(err); } finally { S.tspBusy = false; btn.disabled = false; }
+  });
+  return form;
+}
+function tspNotes(d) {
+  const si = d.standIns || {}, names = d.names || {};
+  const det = h("details", { class: "how" }, h("summary", null, "What these prices are, and what to check"));
+  det.append(h("h4", null, "Stand-in prices"), h("p", null, `The TSP's own daily prices aren't available to this page, so each fund is followed by a close match: C = ${si.C} (S&P 500 with dividends), S = ${si.S} (US small and mid companies), I = ${si.I} (international stocks), F = ${si.F} (US bonds), and G = ${d.gRate != null ? d.gRate : "a fixed"}% a year, which is a guess. They track the real funds closely but not exactly.`),
+    h("h4", null, "The two-moves rule"), h("p", null, `As I understand the TSP's rules, you get ${d.freeMoves} moves a month between any funds, and after that money can only move into the G Fund. Check tsp.gov for the current rule before you rely on it with your real account.`),
+    h("h4", null, "How moves are priced"), h("p", null, "A move is priced at the close of a trading day, like the real TSP. Before noon Eastern counts for that day's close, later counts for the next trading day."));
+  return det;
+}
+
+// ═══ Go ═══════════════════════════════════════════════════════════════
+function start() {
+  $("#app").hidden = false; setTab(S.tab, true);
+  renderQuick(); renderAll();
+  loadState(); loadStd(); loadBoard();
+}
+let ticks = 0;
+setInterval(() => {
+  if (!KEY || document.hidden || sheet.open) return;
+  ticks++; loadState(); if (ticks % 2 === 0) loadStd(); if (ticks % 5 === 0) loadBoard();
+}, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && KEY && Date.now() - S.lastLoad > 30000) { loadState(); loadStd(); } });
+KEY = resolveKey();
+if (!KEY) showKeySetup(); else start();
+</script>
+</body>
+</html>
