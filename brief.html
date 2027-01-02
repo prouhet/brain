@@ -1103,6 +1103,9 @@ function buildUpcomingHTML(items) {
   return foldHTML("upcoming", 2, "📅 Upcoming", `${n} item${n === 1 ? "" : "s"}`, html);
 }
 
+// TrainerSide's Hermes does the client follow-ups (missed sessions, win-back, quiet leads, review asks), so the brief shows none:
+// no "Client follow-ups from dids" section, and they are not counted in "checked off". Set to false to bring them back.
+const HIDE_CLIENT_FOLLOWUPS = true;
 function render() {
   const b = brief;
   $("#headline").textContent = b.headline || "";
@@ -1111,7 +1114,8 @@ function render() {
   // so they're left out of every list here (and only while that list has loaded, so nothing ever goes missing).
   const hide = fdHideSet();
   FD.hideKey = fdKey(hide);
-  const all = hide.size ? b.items.filter(i => !hide.has(i.id)) : b.items;
+  const all0 = hide.size ? b.items.filter(i => !hide.has(i.id)) : b.items;
+  const all = HIDE_CLIENT_FOLLOWUPS ? all0.filter(i => i.section !== "client") : all0;
   const today = all.filter(i => !i.pushed && !i.extra);
   const moved = all.filter(i => i.pushed && !i.extra);
   const upcomingItems = all.filter(i => i.extra === "upcoming");
@@ -1168,7 +1172,7 @@ function render() {
     : "";
 
   // Order: schedule, To do (its groups), anything added today, dids, Don't Forget, later days, Upcoming, Doreen's.
-  const didsHTML = clients.length
+  const didsHTML = HIDE_CLIENT_FOLLOWUPS ? "" : clients.length
     ? foldHTML("dids", 2, didsHeading(), leftMeta(clients), sectionHTML(clients))
     : (b.dids_ok ? "" : foldHTML("dids", 2, didsHeading(), "", `<p class="muted">Dids data didn't load this morning.</p>`));
   $("#main").innerHTML = `

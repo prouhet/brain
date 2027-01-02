@@ -45,8 +45,12 @@ export function waitingOnDave(m: Meta): boolean {
   if (h && h.state === "pushed_back" && m.assignee !== "dave") return false;
   return true;
 }
+// Projects whose work TrainerSide's Hermes already does for Dave (win-back of previous clients). Their tasks stay in the Brain,
+// but the brief shows nothing about them: no project card, no rows in any list.
+export const TS_HANDLED_PROJECTS = new Set(["win-back"]);
+export const tsHandled = (t: Row) => TS_HANDLED_PROJECTS.has(String(t.metadata?.project ?? ""));
 // An open task that belongs on Dave's lists.
-export const isMine = (t: Row) => isDavesTask(t.metadata || {}) && !waitingOnDave(t.metadata || {});
+export const isMine = (t: Row) => isDavesTask(t.metadata || {}) && !waitingOnDave(t.metadata || {}) && !tsHandled(t);
 
 // ── Categories ────────────────────────────────────────────────
 // First match wins. Dave can always move a task (it then carries `lane` and the rules are skipped).
@@ -60,6 +64,7 @@ export function laneOf(t: Row): LaneKey {
   if (/^mom\b|\bmom's\b|\bmom:/.test(text)) return "mom";
   if (/thank[- ]?you|\bgift\b|birthday|guys time/.test(text)) return "people";
   if (/^\s*(follow-up client|previous client)\s*[—-]/i.test(t.content) || /^(studio strong (new lead|client) follow-up|new lead follow-up)/.test(text)) return "people";
+  // NOTE: the deployed function carries a longer private list of health words than this public copy. Start from the deployed file when redeploying.
   if (m.category === "health" || /blood draw|doctor|physician|dentist|dental/.test(text)) return "health";
   if (m.category === "home") return "home";
   return t.owner === "studio-strong" ? "studio" : "home";
@@ -464,16 +469,13 @@ export const addDays = (d: string, n: number) => { const x = new Date(d + "T12:0
 export const pickWeek = (d: string) => (dowOf(d) === 0 ? addDays(weekStart(d), 7) : weekStart(d));
 
 // A starter set of small asks, one a day in turn. Written for a gym owner who builds more than he sells.
+// The daily ask. Asks that TrainerSide's Hermes already makes for Dave (a past client gone quiet, a lead gone quiet, a
+// Google review or testimonial, what would bring a former client back) are left out so the brief does not repeat them.
 export const REP_ASKS = [
-  "Text one past client who has gone quiet: \"Thinking of you. Want to come in for a free check-in session?\"",
-  "Ask one happy client for a Google review. One sentence is enough.",
   "Ask one client: \"Who do you know who would love training here? I'd be glad to meet them.\"",
-  "Ask a lead who went quiet for a yes or no: \"Do you want to start next week?\"",
-  "Ask one client for a one-line testimonial you can use on your page.",
   "Ask a nearby business owner to swap a shout-out with you.",
   "Offer one prospect a free 15-minute session this week.",
   "Ask a client why they chose Studio Strong over the big gym. Write down their words.",
-  "Ask one former client what would bring them back.",
   "Ask a trainer or gym owner you know what they would hate to lose if they changed software.",
   "Ask one client to bring a friend to a session this week.",
   "Ask someone who follows your page to a conversation, not a sale: \"What are you working on with your health?\"",

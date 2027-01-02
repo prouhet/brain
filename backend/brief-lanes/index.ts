@@ -32,7 +32,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import {
-  isArchived, addDays, buildCats, buildProjects, dowOf, DROPPED_REASON, isMine, LANES, quickWins, REP_LESSON, repAsk, repTally, rowOut, setLane, sweepApply, sweepList,
+  isArchived, addDays, buildCats, buildProjects, tsHandled, dowOf, DROPPED_REASON, isMine, LANES, quickWins, REP_LESSON, repAsk, repTally, rowOut, setLane, sweepApply, sweepList,
   GROUP_MAX, cycleApply, groupApply, groupUndo, othersFor, planGroups, resolveStep, stepsOf, shortTitle,
   pickWeek, sweepUndo, projectClose, projectReopen, type ProjectHow, thankYous, todayCentral, comingUp, weekAhead, weekStart, WEEK_PICK_MAX, type Row, type SweepHow,
 } from "./lanes.ts";
@@ -108,7 +108,7 @@ async function handleList() {
     countWhere(CHECKED_REASON, mon + "T05:00:00Z"), countWhere(DROPPED_REASON, mon + "T05:00:00Z"),
   ]);
   const mine = open.filter(isMine);
-  const projects = buildProjects(ptasks, today);
+  const projects = buildProjects(ptasks.filter((t) => !tsHandled(t)), today);   // TrainerSide's Hermes handles those; the brief shows nothing about them
   const skip: string[] = Array.isArray(st[`skip:${today}`]) ? st[`skip:${today}`] : [];
   const pick: string[] = Array.isArray(st[`week:${pickMon}`]) ? st[`week:${pickMon}`] : [];
   const rep = repOut(today, st[`rep:${today}`], repTally(weekDays.map((d) => st[`rep:${d}`])));
@@ -118,7 +118,7 @@ async function handleList() {
     ok: true, today, dow: dowOf(today), lanes: LANES.map((l) => ({ key: l.key, name: l.name, badge: "badge" in l ? l.badge : "" })),
     projects: projects.map((p) => ({ ...p, picked: pick.includes(p.key) })), skipped: skip.filter((k) => projects.some((p) => p.key === k)),
     quick: quickWins(mine, today), thanks: thankYous(mine, today), coming: comingUp(mine, today), cats, rep,
-    week: { start: mon, pick: pick.filter((k) => projects.some((p) => p.key === k)), pick_max: WEEK_PICK_MAX, done: doneWeek, dropped: droppedWeek, sweep, ahead: weekAhead(open, today) },
+    week: { start: mon, pick: pick.filter((k) => projects.some((p) => p.key === k)), pick_max: WEEK_PICK_MAX, done: doneWeek, dropped: droppedWeek, sweep, ahead: weekAhead(open.filter((t) => !tsHandled(t)), today) },
     counts: { open: mine.length },
   });
 }
