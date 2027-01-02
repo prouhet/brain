@@ -405,7 +405,8 @@
   .mkhead { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:13px; color:var(--dim); margin:3px 0 0 14px; overflow-wrap:anywhere; }
   .mkcard[open] > summary .mkhead { display:none; }
   .mkwhen { white-space:nowrap; margin-left:auto; padding-top:2px; }
-  .mk-stale .mkwhen { color:var(--warn); }
+  .mk-stale .mkwhen { color:var(--faint); }
+  .mktag.past { background:none; color:var(--faint); border:1px solid var(--line); font-weight:600; }
   .mkh { font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); margin:14px 0 4px; }
   .mkh:first-child { margin-top:2px; }
   .mkp { font-size:14px; margin:0 0 6px; overflow-wrap:anywhere; }
@@ -507,9 +508,14 @@
   .mkall > summary { align-items:flex-start; gap:10px; }
   .mkallglance { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; min-width:0; flex:1; }
   .mkg { display:inline-flex; align-items:center; gap:6px; font-size:14px; color:var(--text); font-weight:600; }
-  .mkg.mk-stale .mkgwhen { color:var(--warn); }
+  .mkg.mk-stale .mkgwhen { color:var(--faint); }
+  .mkg.mk-stale { color:var(--dim); font-weight:500; }
   .mkgwhen { font-size:12px; font-weight:400; color:var(--faint); }
   .mkallbody { margin-top:6px; }
+  /* Act sits on top of Markets as one block: the link row is the top of the card, the fold is the rest. */
+  .mkactcard { margin-bottom:0; padding:2px 14px; border-bottom-left-radius:0; border-bottom-right-radius:0; }
+  .mkactcard .cmlink { border-bottom:0; }
+  .mkactcard + .fitcard { border-top-left-radius:0; border-top-right-radius:0; box-shadow:inset 0 1px 0 var(--line); border-top-color:transparent; }
   .mkall .mkcard { background:none; border:0; border-top:1px solid var(--line); border-radius:0; margin:0; padding:10px 0 8px; }
   .mkall .mkcard.mk-act { border-left:0; box-shadow:inset 3px 0 0 var(--warn); padding-left:10px; }
 
@@ -574,6 +580,7 @@
   .cmrep { padding:2px 0 4px; }
   .cmlabel { font-size:13px; font-weight:600; color:var(--teal); }
   .cmask { font-size:15.5px; margin:4px 0 10px; }
+  .cmwhat { font-size:13px; color:var(--dim); margin:2px 0 8px; }
   .cmchoices { display:flex; flex-wrap:wrap; gap:8px; }
   .cmlesson { font-size:14px; color:var(--dim); margin-top:10px; }
   .cmtally { font-size:12.5px; color:var(--faint); margin-top:8px; }
@@ -2634,18 +2641,27 @@ function segHTML() {
     <button type="button" data-cmday="week" aria-pressed="${!CM.sunday}">Monday to Saturday</button>
     <button type="button" data-cmday="sun" aria-pressed="${!!CM.sunday}">Sunday</button></div>`;
 }
+// Some asks are a question, not a yes-or-no ("why did they choose us"). For those, "yes / no" is the wrong thing to tap, so the
+// same two buttons read "Got an answer / Nothing back" (they still count as yes / no in the week's tally).
+const repIsOpen = (ask) => /\b(why|what)\b/i.test(String(ask || ""));
+const REP_OPEN_LESSON = {
+  yes: "You got an answer. Write down their exact words, so you can use them.",
+  no: "Nothing back is fine. Ask the next person.",
+};
 function everyHTML(d) {
   const r = d.rep, w = r.week;
+  const open = repIsOpen(r.ask);
   const pressed = (k) => r.result === k;
+  const lesson = open && REP_OPEN_LESSON[r.result] ? REP_OPEN_LESSON[r.result] : r.lesson;
   return `<h2>Every day</h2><div class="fitcard">
-    <a class="cmlink" href="act.html"><span>Act<small>Your trade setups and orders</small></span><span class="cmgo">Open ›</span></a>
-    <div class="cmrep"><div class="cmlabel" style="margin-top:12px">Marketing rep</div>
+    <div class="cmrep"><div class="cmlabel">Marketing rep</div>
+      <p class="cmwhat">One small ask a day, to build the habit of selling. Goal: 3 asks a week.</p>
       <p class="cmask">${esc(r.ask)}</p>
       <div class="cmchoices" role="group" aria-label="How did the ask go?">
         <button type="button" class="chip" data-cmrep="asked" aria-pressed="${pressed("asked")}">I asked</button>
-        <button type="button" class="chip" data-cmrep="yes" aria-pressed="${pressed("yes")}">Got a yes</button>
-        <button type="button" class="chip" data-cmrep="no" aria-pressed="${pressed("no")}">Got a no</button></div>
-      ${r.lesson ? `<p class="cmlesson">${esc(r.lesson)}</p>` : ""}
+        <button type="button" class="chip" data-cmrep="yes" aria-pressed="${pressed("yes")}">${open ? "Got an answer" : "Got a yes"}</button>
+        <button type="button" class="chip" data-cmrep="no" aria-pressed="${pressed("no")}">${open ? "Nothing back" : "Got a no"}</button></div>
+      ${lesson ? `<p class="cmlesson">${esc(lesson)}</p>` : ""}
       <p class="cmtally">This week: ${w.asks} of 3 asks · ${w.yes} yes · ${w.no} no</p></div></div>`;
 }
 function dueChip(p) {
@@ -3550,13 +3566,17 @@ function mkRsotcBody(c) {
     <p class="pdnote">● changed since yesterday. Randy Phinney's published calls with his levels as drawn; a summary of his posts, not advice.</p>${post}`;
 }
 
+// A call from an earlier day is past, not a to-do: no orange MOVE / BUY NOW, just a quiet "past" and its date. (RSOTC is a feed, never stale.)
+const mkPast = (c) => c.key !== "rsotc" && !!c.stale && !c.empty;
 function mkCardHTML(c) {
   const isR = c.key === "rsotc";
+  const past = mkPast(c);
   const when = isR
     ? (c.last_post && c.last_post.published_at ? `post ${shortDate(mkCentral(c.last_post.published_at))}` : "")
     : (c.empty || !c.brief_date ? "" : c.stale ? `from ${shortDate(c.brief_date)}` : "today");
-  const cls = ["fitcard", "mkcard", c.tone === "act" ? "mk-act" : "", c.stale ? "mk-stale" : ""].filter(Boolean).join(" ");
-  const tag = c.tag ? `<span class="mktag ${c.tone === "act" ? "act" : c.tone === "quiet" ? "quiet" : ""}">${esc(c.tag)}</span>` : "";
+  const cls = ["fitcard", "mkcard", c.tone === "act" && !past ? "mk-act" : "", c.stale ? "mk-stale" : ""].filter(Boolean).join(" ");
+  const tag = past ? `<span class="mktag past">past</span>`
+    : c.tag ? `<span class="mktag ${c.tone === "act" ? "act" : c.tone === "quiet" ? "quiet" : ""}">${esc(c.tag)}</span>` : "";
   return `<details class="${cls}" data-mk="${esc(c.key)}">
     <summary><span class="mksum"><span class="mkline1"><span class="chev">›</span><span class="mktitle">${esc(c.title)}</span>${tag}</span>
       <span class="mkhead">${esc(c.headline || "")}</span></span><span class="fit-saved mkwhen">${esc(when)}</span></summary>
@@ -3567,8 +3587,9 @@ function mkCardHTML(c) {
 // earlier day carries its date so an old call isn't read as today's.
 function mkAllHTML(cards) {
   const glance = cards.map((c) => {
-    const text = c.tag || (c.error ? "couldn't load" : c.empty ? (c.key === "rsotc" ? "none open" : "no brief yet") : "");
-    const tag = text ? `<span class="mktag ${c.tone === "act" ? "act" : c.tone === "quiet" ? "quiet" : ""}">${esc(text)}</span>` : "";
+    const past = mkPast(c);
+    const text = past ? "past" : c.tag || (c.error ? "couldn't load" : c.empty ? (c.key === "rsotc" ? "none open" : "no brief yet") : "");
+    const tag = text ? `<span class="mktag ${past ? "past" : c.tone === "act" ? "act" : c.tone === "quiet" ? "quiet" : ""}">${esc(text)}</span>` : "";
     const when = c.key !== "rsotc" && c.stale && c.brief_date ? `<span class="mkgwhen">${esc(shortDate(c.brief_date))}</span>` : "";
     return `<span class="mkg${c.stale ? " mk-stale" : ""}">${esc(c.title)}${tag}${when}</span>`;
   }).join("");
@@ -3577,11 +3598,13 @@ function mkAllHTML(cards) {
     <div class="mkallbody">${cards.map(mkCardHTML).join("")}</div></details>`;
 }
 
+// Act and Markets are one thing to Dave (read the calls, then act on them), so the Act link sits on top of the Markets fold as one block.
+const mkActHTML = () => `<div class="fitcard mkactcard"><a class="cmlink" href="act.html"><span>Act<small>Your trade setups and orders</small></span><span class="cmgo">Open ›</span></a></div>`;
 function renderMarkets() {
   const host = $("#markets"); if (!host) return;
   if (!M.show || !M.loaded) { host.innerHTML = ""; return; }
   if (M.err && !M.data) {
-    host.innerHTML = `<h2>Markets</h2><div class="fitcard"><div class="vempty">${esc(M.err)} <button class="btn quiet" data-mkact="retry" type="button">Try again</button></div></div>`;
+    host.innerHTML = `<h2>Markets &amp; Act</h2>${mkActHTML()}<div class="fitcard mkerr"><div class="vempty">${esc(M.err)} <button class="btn quiet" data-mkact="retry" type="button">Try again</button></div></div>`;
     return;
   }
   const cards = (M.data && M.data.cards) || [];
@@ -3590,7 +3613,7 @@ function renderMarkets() {
   host.querySelectorAll("details.mkcard").forEach((d) => { M.open[d.dataset.mk] = d.open; });
   host.querySelectorAll("details.mkset").forEach((d) => { M.setOpen[d.dataset.id] = d.open; });
   host.querySelectorAll("details.mkfull").forEach((d) => { M.fullOpen[d.dataset.mk] = d.open; });
-  host.innerHTML = `<h2>Markets</h2>${mkAllHTML(cards)}`;
+  host.innerHTML = `<h2>Markets &amp; Act</h2>${mkActHTML()}${mkAllHTML(cards)}`;
   host.querySelectorAll("details.mkcard").forEach((d) => { d.open = !!M.open[d.dataset.mk]; });     // folded until you open one
   host.querySelectorAll("details.mkset").forEach((d) => { d.open = !!M.setOpen[d.dataset.id]; });
   host.querySelectorAll("details.mkfull").forEach((d) => { d.open = !!M.fullOpen[d.dataset.mk]; });
