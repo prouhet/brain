@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2b7d94">
+<title>Studio Strong — Workout progress</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --teal:#2b7d94; --teal-strong:#1f6376; --teal-dim:rgba(43,125,148,.10);
+    --bg:#f7f9fc; --surface:#fff; --surface2:#f0f4f8; --line:rgba(0,0,0,.09); --line2:rgba(0,0,0,.18);
+    --text:#1a1a1a; --dim:#5a5a5a; --faint:#767676;
+    --series:#257de0; --grid:rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0e0f10; --surface:#16181a; --surface2:#1d2023; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.18);
+      --text:#e8e8e8; --dim:#a0a0a0; --faint:#8a8a8a; --teal:#3a9ab5; --teal-strong:#56b3cc; --teal-dim:rgba(58,154,181,.14);
+      --series:#338ced; --grid:rgba(255,255,255,.08);
+    }
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { -webkit-text-size-adjust:100%; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',system-ui,-apple-system,sans-serif; font-size:16px; line-height:1.45; min-height:100vh; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .wrap { max-width:680px; margin:0 auto; padding:18px 18px 80px; }
+  h1 { font-size:26px; font-weight:700; letter-spacing:-.01em; line-height:1.15; }
+  h2 { font-size:15px; font-weight:600; color:var(--teal-strong); margin:22px 0 8px; }
+  .sub { color:var(--dim); font-size:14px; margin:6px 0 14px; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:10px; }
+  .msg { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px; color:var(--dim); font-size:14px; }
+  [hidden] { display:none !important; }
+
+  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:10px; overflow:hidden; margin-bottom:12px; }
+  .seg button { font:inherit; font-size:14px; color:var(--dim); background:transparent; border:0; padding:9px 14px; min-height:40px; cursor:pointer; }
+  .seg button + button { border-left:1px solid var(--line2); }
+  .seg button[aria-pressed="true"] { background:var(--teal-dim); color:var(--teal-strong); font-weight:600; }
+  .seg button:focus-visible, .ex summary:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+
+  .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:4px; }
+  .tile { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .tile b { display:block; font-size:24px; font-weight:700; line-height:1.15; }
+  .tile span { font-size:12.5px; color:var(--dim); }
+
+  .chart { position:relative; }
+  .chart svg { display:block; width:100%; height:auto; touch-action:pan-y; }
+  .tip { position:absolute; z-index:2; pointer-events:none; background:var(--surface2); color:var(--text); border:1px solid var(--line2); border-radius:8px; padding:6px 9px; font-size:12.5px; line-height:1.35; white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,.18); transform:translate(-50%, -100%); }
+  .tip b { font-weight:600; }
+  .axis { fill:var(--faint); font-size:10.5px; font-family:inherit; }
+  .gridline { stroke:var(--grid); stroke-width:1; }
+  .line { fill:none; stroke:var(--series); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+  .dot { fill:var(--series); stroke:var(--surface); stroke-width:2; }
+  .bar { fill:var(--series); }
+  .cross { stroke:var(--faint); stroke-width:1; stroke-dasharray:3 3; }
+
+  .ex { padding:0; }
+  .ex > summary { list-style:none; cursor:pointer; padding:14px; }
+  .ex > summary::-webkit-details-marker { display:none; }
+  .exhead { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .exname { font-size:16px; font-weight:600; }
+  .exago { font-size:12.5px; color:var(--faint); white-space:nowrap; }
+  .exnow { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:2px 0 6px; }
+  .exnow b { font-size:26px; font-weight:700; line-height:1.15; }
+  .exdelta { font-size:13px; color:var(--dim); }
+  .exfoot { display:flex; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--faint); margin-top:4px; }
+  .exbody { padding:0 14px 14px; border-top:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; margin-top:8px; }
+  th, td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:500; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .few { font-size:13px; color:var(--dim); padding:8px 0 2px; }
+  .note { font-size:12.5px; color:var(--faint); margin-top:14px; }
+</style>
+</head>
+<body>
+<script src="nav.js?v=3"></script>
+<div class="wrap">
+  <h1>Workout progress</h1>
+  <p class="sub" id="sub">Loading…</p>
+  <div class="msg" id="msg" hidden></div>
+  <div id="content" hidden>
+    <div class="seg" role="group" aria-label="Time range" id="seg">
+      <button type="button" data-range="30" aria-pressed="false">30 days</button>
+      <button type="button" data-range="90" aria-pressed="true">90 days</button>
+      <button type="button" data-range="all" aria-pressed="false">All</button>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <h2>Workout days per week</h2>
+    <div class="card"><div class="chart" id="weekly"></div></div>
+    <h2>Each exercise</h2>
+    <div id="exlist"></div>
+    <p class="note">Each chart follows the number that matters for that exercise: hold time for planks and holds, reps for rep work, weight once the weight has gone up. Tap a card for every log.</p>
+  </div>
+</div>
+<script src="fit-lib.js?v=1"></script>
+<script>
+(() => {
+  "use strict";
+  const FN = "https://rzkrydqtgmuyeaipronh.supabase.co/functions/v1/fitness-history";
+  const STORE = "brain-key", RANGE_STORE = "workout-range";
+  const FL = window.FitLib;
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const urlKey = (() => { try { return new URLSearchParams(location.search).get("key") || ""; } catch (e) { return ""; } })();
+  const KEY = urlKey || (() => { try { return localStorage.getItem(STORE) || ""; } catch (e) { return ""; } })();
+  const S = { logs: [], today: "", range: (() => { try { const r = localStorage.getItem(RANGE_STORE); return r === "30" || r === "all" ? r : "90"; } catch (e) { return "90"; } })() };
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const shortDate = (d) => { const [, m, day] = d.split("-"); return MONTHS[+m - 1] + " " + +day; };
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+
+  function say(text) { const m = $("#msg"); m.textContent = text; m.hidden = !text; }
+
+  // ── a tooltip + crosshair for any chart: `pts` are {x (px in the viewBox), label (html)} ──
+  function hover(host, svg, pts, vbW, vbH) {
+    const tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true; host.appendChild(tip);
+    const cross = svg.querySelector(".cross");
+    const show = (clientX) => {
+      const r = svg.getBoundingClientRect(); if (!r.width) return;
+      const x = (clientX - r.left) * (vbW / r.width);
+      let best = pts[0]; pts.forEach((p) => { if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p; });
+      if (!best) return;
+      tip.innerHTML = best.label; tip.hidden = false;
+      const px = best.x * (r.width / vbW), py = (best.y == null ? 6 : best.y) * (r.height / vbH);
+      const half = tip.offsetWidth / 2;
+      tip.style.left = Math.min(Math.max(px, half + 2), r.width - half - 2) + "px"; tip.style.top = Math.max(py - 8, tip.offsetHeight + 2) + "px";
+      if (cross) { cross.setAttribute("x1", best.x); cross.setAttribute("x2", best.x); cross.style.display = ""; }
+    };
+    const hide = () => { tip.hidden = true; if (cross) cross.style.display = "none"; };
+    svg.addEventListener("pointermove", (e) => show(e.clientX));
+    svg.addEventListener("pointerdown", (e) => show(e.clientX));
+    svg.addEventListener("pointerleave", hide);
+  }
+
+  // ── workout days per week: bars ──
+  function drawWeekly() {
+    const weeksWanted = S.range === "30" ? 5 : S.range === "90" ? 13 : Math.min(40, Math.max(8, Math.ceil((FL.daysBetween(S.logs[0].date, S.today) + 1) / 7)));
+    const rows = FL.weekly(S.logs, S.today, weeksWanted);
+    const W = 320, H = 130, L = 22, B = 20, T = 8, R = 6, plotH = H - T - B, plotW = W - L - R, n = rows.length, slot = plotW / n, bw = Math.max(4, slot - 4);
+    const y = (v) => T + plotH - (v / 7) * plotH;
+    let g = [0, 7].map((v) => `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${L - 5}" y="${y(v) + 3.5}" text-anchor="end">${v}</text>`).join("");
+    const pts = [];
+    rows.forEach((r, i) => {
+      const x = L + i * slot + (slot - bw) / 2, h = Math.max(0, (r.days / 7) * plotH);
+      if (r.days > 0) g += `<path class="bar" d="M${x},${T + plotH} v${-Math.max(0, h - 4)} a4,4 0 0 1 4,-4 h${bw - 8} a4,4 0 0 1 4,4 v${Math.max(0, h - 4)} z"/>`;
+      pts.push({ x: x + bw / 2, y: y(r.days), label: `<b>Week of ${shortDate(r.start)}</b><br>${plural(r.days, "workout day")}` });
+    });
+    [0, Math.floor((n - 1) / 2), n - 1].forEach((i, k) => { g += `<text class="axis" x="${L + i * slot + slot / 2}" y="${H - 5}" text-anchor="${k === 0 ? "start" : k === 2 ? "end" : "middle"}">${shortDate(rows[i].start)}</text>`; });
+    const host = $("#weekly");
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Workout days per week, ${esc(rows.map((r) => shortDate(r.start) + ": " + r.days).join(", "))}"><line class="cross" y1="${T}" y2="${T + plotH}" style="display:none"/>${g}</svg>`;
+    hover(host, $("svg", host), pts, W, H);
+  }
+
+  // ── one exercise: a line over its logs ──
+  function drawLine(host, p, pts, label) {
+    const W = 320, H = 96, L = 34, B = 18, T = 8, R = 8, plotH = H - T - B, plotW = W - L - R;
+    const d0 = pts[0].date, d1 = pts[pts.length - 1].date, span = Math.max(1, FL.daysBetween(d0, d1));
+    let lo = Math.min(...pts.map((q) => q.value)), hi = Math.max(...pts.map((q) => q.value));
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi += pad;
+    const x = (d) => L + (FL.daysBetween(d0, d) / span) * plotW, y = (v) => T + plotH - ((v - lo) / (hi - lo)) * plotH;
+    const fmt = (v) => FL.fmtMetric(p.metric, v).replace(" reps", "");
+    const path = pts.map((q, i) => (i ? "L" : "M") + x(q.date).toFixed(1) + "," + y(q.value).toFixed(1)).join(" ");
+    const dots = pts.map((q) => `<circle class="dot" cx="${x(q.date).toFixed(1)}" cy="${y(q.value).toFixed(1)}" r="4"/>`).join("");
+    const hv = [];
+    pts.forEach((q) => {
+      const bits = []; if (q.weight != null) bits.push(FL.fmtNum(q.weight) + " lb"); if (q.reps != null) bits.push(FL.fmtNum(q.reps) + " reps"); if (q.time != null) bits.push(FL.fmtTime(q.time));
+      hv.push({ x: x(q.date), y: y(q.value), label: `<b>${shortDate(q.date)}</b><br>${esc(bits.join(" · "))}` });
+    });
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="cross" y1="${T}" y2="${T + plotH}" style="display:none"/>
+      <line class="gridline" x1="${L}" x2="${W - R}" y1="${T + plotH}" y2="${T + plotH}"/><line class="gridline" x1="${L}" x2="${W - R}" y1="${T}" y2="${T}"/>
+      <text class="axis" x="${L - 5}" y="${T + 3.5}" text-anchor="end">${esc(fmt(hi - pad))}</text><text class="axis" x="${L - 5}" y="${T + plotH + 3.5}" text-anchor="end">${esc(fmt(lo + pad))}</text>
+      <text class="axis" x="${L}" y="${H - 4}" text-anchor="start">${shortDate(d0)}</text><text class="axis" x="${W - R}" y="${H - 4}" text-anchor="end">${shortDate(d1)}</text>
+      <path class="line" d="${path}"/>${dots}</svg>`;
+    hover(host, $("svg", host), hv, W, H);
+  }
+
+  function deltaText(p, pts) {
+    if (pts.length < 2) return "";
+    const a = pts[0], b = pts[pts.length - 1], d = b.value - a.value;
+    if (Math.abs(d) < 1e-9) return `Same as ${shortDate(a.date)}`;
+    const amt = p.metric === "time" ? FL.fmtTime(Math.abs(d)) : p.metric === "weight" ? FL.fmtNum(Math.abs(d)) + " lb" : FL.fmtNum(Math.abs(d)) + (Math.abs(d) === 1 ? " rep" : " reps");
+    return `${d > 0 ? "\u25b2 Up" : "\u25bc Down"} ${amt} since ${shortDate(a.date)}`;
+  }
+
+  function render() {
+    const cut = S.range === "all" ? null : FL.addDays(S.today, -(+S.range));
+    const all = FL.progress(S.logs, S.today);
+    const workoutDays = S.logs.filter((l) => (l.workout || []).length).length;
+    const wk = FL.weekly(S.logs, S.today, 4);
+    $("#sub").textContent = `${plural(workoutDays, "workout day")} logged since ${shortDate(S.logs[0].date)}${S.logs[0].date.slice(0, 4) !== S.today.slice(0, 4) ? ", " + S.logs[0].date.slice(0, 4) : ""}`;
+    $("#tiles").innerHTML = `<div class="tile"><b>${wk[3].days}</b><span>workout days this week</span></div><div class="tile"><b>${wk.reduce((a, r) => a + r.days, 0)}</b><span>in the last 4 weeks</span></div><div class="tile"><b>${all.length}</b><span>exercises you've logged</span></div>`;
+    [...$("#seg").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === S.range)));
+    drawWeekly();
+    const list = $("#exlist"); list.innerHTML = "";
+    all.forEach((p) => {
+      const pts = p.points.filter((q) => !cut || q.date >= cut), latest = p.latest;
+      const el = document.createElement("details"); el.className = "card ex";
+      const ago = FL.agoText(FL.daysBetween(p.lastDate, S.today));
+      const rows = p.entries.slice().reverse().map((e) => `<tr><td>${shortDate(e.date)}</td><td class="n">${e.reps == null ? "" : FL.fmtNum(e.reps)}</td><td class="n">${e.weight == null ? "" : FL.fmtNum(e.weight)}</td><td class="n">${e.time == null ? "" : FL.fmtTime(e.time)}</td></tr>`).join("");
+      el.innerHTML = `<summary><div class="exhead"><span class="exname">${esc(p.name)}</span><span class="exago">last done ${esc(ago)}</span></div>
+        <div class="exnow"><b>${esc(latest ? FL.fmtMetric(p.metric, latest.value) : "no numbers yet")}</b><span class="exdelta">${esc(deltaText(p, pts))}</span></div>
+        <div class="chart"></div>
+        <div class="exfoot"><span>${p.best ? "Best " + esc(FL.fmtMetric(p.metric, p.best.value)) : ""}</span><span>${plural(p.times, "log")}</span></div></summary>
+        <div class="exbody"><table><thead><tr><th>Date</th><th class="n">Reps</th><th class="n">Weight (lb)</th><th class="n">Time</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      const host = $(".chart", el);
+      if (pts.length >= 2) drawLine(host, p, pts, `${p.name}, ${p.metric === "time" ? "hold time" : p.metric}: ${pts.length} logs, from ${FL.fmtMetric(p.metric, pts[0].value)} on ${shortDate(pts[0].date)} to ${FL.fmtMetric(p.metric, pts[pts.length - 1].value)} on ${shortDate(pts[pts.length - 1].date)}`);
+      else host.innerHTML = `<div class="few">${pts.length ? "Only one log in this range, so no line yet." : "Nothing in this range."}</div>`;
+      list.appendChild(el);
+    });
+  }
+
+  $("#seg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-range]"); if (!b || !S.logs.length) return;
+    S.range = b.dataset.range; try { localStorage.setItem(RANGE_STORE, S.range); } catch (err) {}
+    render();
+  });
+
+  async function load() {
+    if (!FL) { $("#sub").textContent = ""; say("Couldn't load the workout helpers. Refresh the page."); return; }
+    if (!KEY) { $("#sub").textContent = ""; say("No key saved on this device yet. Open the Morning Brief once on this device, then come back."); return; }
+    try {
+      const res = await fetch(`${FN}?key=${encodeURIComponent(KEY)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "get", days: 800 }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) { $("#sub").textContent = ""; say("The key on this device isn't valid anymore. Open the Morning Brief with your link, then come back."); return; }
+      if (!res.ok || !Array.isArray(data.logs)) { $("#sub").textContent = ""; say(data.error || "Couldn't load your workouts. Try again in a minute."); return; }
+      if (urlKey) { try { if (localStorage.getItem(STORE) !== urlKey) localStorage.setItem(STORE, urlKey); } catch (e) {} }
+      S.today = data.today; S.logs = data.logs.filter((l) => (l.workout || []).length || (l.walk && l.walk.distance));
+      if (!S.logs.length) { $("#sub").textContent = ""; say("No workouts logged yet. Log one on the Morning Brief and it will show up here."); return; }
+      say(""); $("#content").hidden = false; render();
+    } catch (e) { $("#sub").textContent = ""; say("Couldn't reach the Brain. Check your connection and try again."); }
+  }
+  load();
+})();
+</script>
+</body>
+</html>

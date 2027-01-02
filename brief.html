@@ -66,6 +66,23 @@
   .fitcard[open] > summary .chev { transform:rotate(90deg); }
   .fitcard > summary .fit-saved { margin-left:auto; margin-right:10px; }
   .fitbody { margin-top:10px; }
+  /* Workout card: progress link + exercise list on top */
+  .fit-prog { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; padding:6px 12px; margin-bottom:10px; border:1px solid var(--line2); border-radius:10px; color:var(--teal-strong); font-size:14px; font-weight:600; text-decoration:none; }
+  .fit-prog:focus-visible, .fit-sugbtn:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  .fit-pick { margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+  .fit-pickhead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; font-size:14px; }
+  .fit-sugbtn { font:inherit; font-size:13px; color:var(--teal-strong); background:transparent; border:1px solid var(--line2); border-radius:8px; padding:6px 10px; min-height:36px; cursor:pointer; }
+  .fit-opt { display:flex; align-items:center; gap:10px; min-height:44px; padding:4px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .fit-opt:last-child { border-bottom:0; }
+  .fit-opt input { width:22px; height:22px; flex:none; accent-color:var(--teal); }
+  .fit-optname { font-size:15px; font-weight:500; min-width:0; }
+  .fit-ago { font-size:12.5px; color:var(--faint); margin-left:auto; text-align:right; white-space:nowrap; }
+  .fit-sug { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:999px; background:var(--teal-dim); color:var(--teal-strong); white-space:nowrap; }
+  .fit-older > summary { list-style:none; cursor:pointer; font-size:13px; color:var(--dim); padding:10px 0 2px; }
+  .fit-older > summary::-webkit-details-marker { display:none; }
+  .fit-last { font-size:12.5px; color:var(--faint); margin-top:4px; }
+  .fitrow input.fit-sugval { font-style:italic; color:var(--dim); }
+  .fit-hint { font-size:12.5px; color:var(--faint); margin:2px 0 8px; }
   h3 { font-size:14px; font-weight:600; margin:16px 0 4px; }
 
   /* Schedule */
@@ -641,6 +658,7 @@
 </head>
 <body>
 <script src="nav.js?v=3"></script>
+<script src="fit-lib.js?v=1"></script>
 <div class="wrap">
   <div class="top">
     <div class="datenav">
@@ -805,37 +823,119 @@ function padFitness(f) {
 }
 // Fills only BLANK boxes with the morning's suggestion — never touches
 // anything already typed, and never applies once today's log is saved.
+// The exercise slots are filled from the list at the top of the card (you check what you'll do), not from the morning plan.
 function applySuggestion(f, suggestion, isToday) {
   if (!suggestion || !isToday || f.updated_at) return f;
-  const workout = f.workout.map((slot, i) => {
-    const s = suggestion.workout && suggestion.workout[i];
-    if (slot.exercise.trim() || !s || !s.exercise) return slot;
-    return { exercise: s.exercise || "", reps: s.reps || "", weight: s.weight || "", time: s.time || "" };
-  });
   const sw = suggestion.walk || {};
   const walk = { distance: f.walk.distance || sw.distance || "", time: f.walk.time || sw.time || "", hr: f.walk.hr || sw.hr || "" };
-  return { ...f, workout, walk, _suggested: true, _note: suggestion.note || "" };
+  return { ...f, walk, _note: suggestion.note || "" };
 }
+
+// ── The exercise list on the workout card ─────────────────────
+// History comes from the fitness-history function; FitLib (fit-lib.js) works out last-done days, what's due and the suggested numbers.
+const FIT_FN = FN.replace(/morning-brief$/, "fitness-history");
+const fitHist = { loaded: false, logs: [] };
+const fitSug = new Set();                 // slots still holding a suggestion you haven't touched
+const fitList = () => (window.FitLib && fitHist.loaded ? window.FitLib.exerciseList(fitHist.logs, DATE || TODAY) : []);
+// What's typed in the boxes right now becomes the state again, before anything redraws the card.
+function syncFitnessFromDom() {
+  if (!document.querySelector("#fitness .fitrow[data-slot]")) return;
+  fitness = { ...padFitness(fitness), ...readFitness(), updated_at: fitness ? fitness.updated_at : "", _note: fitness ? fitness._note : "" };
+}
+async function fitHistGate() {
+  if (!KEY || fitHist.loaded) return;
+  try {
+    const res = await fetch(`${FIT_FN}?key=${encodeURIComponent(KEY)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "get" }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !Array.isArray(data.logs)) return;
+    fitHist.logs = data.logs; fitHist.loaded = true;
+    syncFitnessFromDom(); renderFitness();
+  } catch (e) { /* the card still works by hand without the list */ }
+}
+const fitBlank = () => ({ exercise: "", reps: "", weight: "", time: "" });
+function fitFill(item) {
+  fitness = { ...fitness, ...padFitness(fitness), _note: fitness ? fitness._note : "" };
+  const i = fitness.workout.findIndex((s) => !s.exercise.trim());
+  if (i < 0) return false;
+  const sg = item.suggest || {};
+  fitness.workout[i] = { exercise: item.name, reps: sg.reps || "", weight: sg.weight || "", time: sg.time || "" };
+  fitSug.add(i);
+  return true;
+}
+function fitPick(key, on) {
+  syncFitnessFromDom();
+  const item = fitList().find((x) => x.key === key);
+  if (on) {
+    if (!item || !fitFill(item)) toast("All 7 slots are full. Uncheck one first.");
+  } else {
+    fitness = { ...fitness, ...padFitness(fitness), _note: fitness ? fitness._note : "" };
+    const i = fitness.workout.findIndex((s) => window.FitLib.exKey(s.exercise) === key);
+    if (i >= 0) { fitness.workout[i] = fitBlank(); fitSug.delete(i); }
+  }
+  renderFitness();
+}
+function fitPickSuggested() {
+  syncFitnessFromDom();
+  const have = new Set(padFitness(fitness).workout.map((s) => window.FitLib.exKey(s.exercise)).filter(Boolean));
+  let full = false;
+  fitList().filter((x) => x.suggested && !have.has(x.key)).forEach((x) => { if (!full && !fitFill(x)) full = true; });
+  if (full) toast("All 7 slots are full.");
+  renderFitness();
+}
+document.addEventListener("change", (e) => {
+  const cb = e.target.closest && e.target.closest("#fitness [data-fitpick]");
+  if (cb) fitPick(cb.dataset.fitpick, cb.checked);
+});
+document.addEventListener("click", (e) => {
+  if (e.target.closest && e.target.closest("#fitness [data-fitpickall]")) fitPickSuggested();
+});
+// Typing over a suggested number makes it yours: it stops looking like a suggestion.
+document.addEventListener("input", (e) => {
+  const row = e.target.closest && e.target.closest("#fitness .fitrow[data-slot]");
+  if (!row || !e.target.classList.contains("fit-sugval")) return;
+  e.target.classList.remove("fit-sugval");
+  if (!row.querySelector(".fit-sugval")) fitSug.delete(+row.dataset.slot);
+});
 
 function renderFitness() {
   const f = fitness || emptyFitness();
-  const rows = f.workout.map((s, i) => `
+  const FL = window.FitLib, list = fitList(), byKey = new Map(list.map((x) => [x.key, x]));
+  const rows = f.workout.map((s, i) => {
+    const it = s.exercise.trim() && FL ? byKey.get(FL.exKey(s.exercise)) : null;
+    const sug = fitSug.has(i) ? " fit-sugval" : "";
+    const hint = it && it.last ? `<div class="fit-last">Last time: ${esc(it.last)} \u00b7 ${esc(it.ago)}${sug && it.suggest.why ? ` \u00b7 suggested ${esc(it.suggest.why)}` : ""}</div>` : "";
+    return `
     <div class="fitrow" data-slot="${i}">
       <input class="fit-ex" placeholder="Exercise ${i + 1}" value="${esc(s.exercise)}" aria-label="Exercise ${i + 1} name">
+      ${hint}
       <div class="fit-sub">
-        <input class="fit-num" type="number" inputmode="numeric" placeholder="Reps" value="${esc(s.reps)}" aria-label="Exercise ${i + 1} reps">
-        <input class="fit-num" type="number" inputmode="decimal" step="0.5" placeholder="Weight (lb)" value="${esc(s.weight)}" aria-label="Exercise ${i + 1} weight in pounds">
-        <input class="fit-time" type="text" placeholder="mm:ss" value="${esc(s.time)}" aria-label="Exercise ${i + 1} time (minutes:seconds)">
+        <input class="fit-num${sug}" type="number" inputmode="numeric" placeholder="Reps" value="${esc(s.reps)}" aria-label="Exercise ${i + 1} reps">
+        <input class="fit-num${sug}" type="number" inputmode="decimal" step="0.5" placeholder="Weight (lb)" value="${esc(s.weight)}" aria-label="Exercise ${i + 1} weight in pounds">
+        <input class="fit-time${sug}" type="text" placeholder="mm:ss" value="${esc(s.time)}" aria-label="Exercise ${i + 1} time (minutes:seconds)">
       </div>
-    </div>`).join("");
+    </div>`;
+  }).join("");
+  // Top of the card: the progress link, then the exercises you do, with when you last did each one.
+  const have = new Set(FL ? f.workout.map((s) => FL.exKey(s.exercise)).filter(Boolean) : []);
+  const optHTML = (x) => `<label class="fit-opt"><input type="checkbox" data-fitpick="${esc(x.key)}"${have.has(x.key) ? " checked" : ""} aria-label="${esc(x.name)}">
+      <span class="fit-optname">${esc(x.name)}</span>${x.suggested && !have.has(x.key) ? `<span class="fit-sug">Suggested</span>` : ""}
+      <span class="fit-ago">${esc(x.last ? x.last + " \u00b7 " : "")}${esc(x.ago)}</span></label>`;
+  const act = list.filter((x) => x.active), old = list.filter((x) => !x.active);
+  const olderOpen = document.querySelector("#fitness .fit-older")?.open ?? false;
+  const pickHTML = list.length ? `<div class="fit-pick" role="group" aria-label="Pick today's exercises">
+      <div class="fit-pickhead"><b>Pick today's exercises</b><button class="fit-sugbtn" type="button" data-fitpickall>Check the suggested</button></div>
+      <div class="fit-hint">Check one and it fills in below with suggested numbers. Change them to what you did, then save.</div>
+      ${act.map(optHTML).join("")}
+      ${old.length ? `<details class="fit-older"${olderOpen ? " open" : ""}><summary>Older exercises (${old.length})</summary>${old.map(optHTML).join("")}</details>` : ""}
+    </div>` : "";
+  const progHref = URL_KEY ? `workout.html?key=${encodeURIComponent(KEY)}` : "workout.html";
+  const progHTML = `<a class="fit-prog" href="${progHref}"><span>See my progress over time</span><span aria-hidden="true">\u203a</span></a>`;
   const saved = f.updated_at ? `<span class="fit-saved">Saved ${fmtNoteTime(f.updated_at)}</span>` : `<span class="fit-saved">Not saved yet</span>`;
   const doneCount = f.workout.filter((s) => s.exercise.trim()).length;
   // Pre-filled slots from the morning's suggestion aren't "logged" yet — say
   // so, since the card stays collapsed and this line is all you see of it.
-  const summary = f._suggested && doneCount
-    ? `Today's plan ready · ${doneCount} exercise${doneCount === 1 ? "" : "s"}`
-    : doneCount ? `${doneCount} exercise${doneCount === 1 ? "" : "s"} logged` : "Log today's workout";
-  const noteHTML = f._suggested && f._note ? `<div class="fit-note">${esc(f._note)}</div>` : "";
+  const summary = doneCount ? `${doneCount} exercise${doneCount === 1 ? "" : "s"}${f.updated_at ? " logged" : " picked"}` : "Log today's workout";
+  const noteHTML = f._note && !f.updated_at ? `<div class="fit-note">${esc(f._note)}</div>` : "";
   // Collapsed by default; once you open it, it stays however you left it
   // across re-renders (e.g. a task check-off elsewhere on the page).
   const openNow = document.querySelector("#fitness .fitcard")?.open ?? false;
@@ -844,7 +944,9 @@ function renderFitness() {
     <details class="fitcard">
       <summary><span><span class="chev">\u203a</span> ${esc(summary)}</span>${saved}</summary>
       <div class="fitbody">
+        ${progHTML}
         ${noteHTML}
+        ${pickHTML}
         ${rows}
         <div class="fitrow" data-summary="1">
           <div class="fit-ex" style="font-weight:600;color:var(--dim)">Workout totals <span class="fit-goal"></span></div>
@@ -904,7 +1006,7 @@ document.addEventListener("click", async (e) => {
   const r = await api("POST", { action: "save_fitness", ...body });
   e.target.disabled = false;
   if (r.ok) {
-    fitness = { ...body, updated_at: r.data.updated_at }; renderFitness();
+    fitness = { ...body, updated_at: r.data.updated_at }; fitSug.clear(); renderFitness();
     // Saved: roll the card back up, so the page returns to the task list
     const fc = document.querySelector("#fitness .fitcard"); fc.open = false; fc.scrollIntoView({ block: "nearest" });
     toast("Workout log saved");
@@ -932,6 +1034,7 @@ async function load() {
   cmGate();
   marketsGate();
   garminGate();
+  fitHistGate();
   if (!ok) {
     brief = null; $("#headline").textContent = ""; $("#progress").textContent = "";
     $("#main").innerHTML = `<div class="empty"><p>No brief for ${esc(longDate(DATE))}.</p><p>${DATE === TODAY ? "It's built at 5:30 each morning. Anything you add below still lands in your priorities." : "Briefs only exist for days the email went out."}</p></div>`;

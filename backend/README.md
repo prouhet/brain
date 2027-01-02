@@ -12,6 +12,7 @@ Functions are deployed to the Brain's Supabase project by pasting the files in (
 | `morning-email` | What the 5:30 AM job now calls (since Nov 26). Asks `morning-brief` to build the brief without emailing it, adds a Calm-style top (Open today's page button, Pinned, each project's next task, quick wins, coming up), and sends the email. Falls back to the plain `morning-brief` email if anything fails | `index.ts`, `top.ts` |
 | `brief-pastdue` | The "Past due" review on the brief: keep, snooze, drop, undo | `index.ts` |
 | `brief-markets` | The Markets cards: TSP brief, Hard Asset brief, RSOTC card, and the "by bet" view | `index.ts`, `board.ts`, `bets.ts`, `parse.ts` |
+| `fitness-history` | Read-only feed of the saved workout logs, for the exercise list on the brief's workout card and the progress page (`workout.html`) | `index.ts` |
 | `brief-fromdoreen` | The "From Doreen" hand-off lane (accept, push back, done) | `index.ts`, `handoff.ts` |
 | `brief-videos` | Saved-videos card: turns what he watched into tasks and filing suggestions | `index.ts` |
 | `brief-ask` | The "Ask the Brain" box on the brief | `index.ts` |
