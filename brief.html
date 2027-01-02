@@ -558,11 +558,11 @@
   @media (max-width:400px) { .gmrow { font-size:13px; } .gmunit { display:none; } }
   body.calm .wrap { display:flex; flex-direction:column; }
   body.calm #viewbar { order:5; } body.calm #yourday { order:10; } body.calm #cm-top { order:11; } body.calm #garmin { order:12; }
-  body.calm #cm-every { order:20; } body.calm #fitness { order:21; } body.calm #videos { order:22; }
+  body.calm #cm-every { order:20; } body.calm #markets { order:21; } body.calm #fitness { order:22; } body.calm #videos { order:23; }
   body.calm #cm-sunday { order:25; }
   body.calm #cm-projects { order:30; } body.calm #cm-quick { order:31; } body.calm #cm-thanks { order:32; }
   body.calm #fromdoreen { order:33; } body.calm #cm-coming { order:34; } body.calm #pastdue { order:35; }
-  body.calm #cm-items { order:40; } body.calm #markets { order:45; }
+  body.calm #cm-items { order:40; }
   body.calm #asktitle { order:50; } body.calm .wrap > details.ask { order:51; }
   body.calm #cm-classic { order:58; } body.calm #main { order:59; }
   body.calm #progress { display:none; }
@@ -3725,9 +3725,12 @@ function renderGarmin() {
     ${more.length ? `<details class="gmmore" data-fold="garmin-more"${foldOpen("garmin-more", false) ? " open" : ""}><summary>More measures (${more.length})</summary><div class="gmtable">${GM_HEAD}${more.map(gmRow).join("")}</div></details>` : ""}
     ${foot}`;
   const sleep = d.metrics.find((m) => m.key === "sleep_score");
-  const label = `Garmin · ${sleep && sleep.latest !== null ? `${sleep.latest_label.toLowerCase()} sleep score ${gmNum(sleep.latest)}` : "your numbers"}${d.year_goal ? ` · ${gmNum((d.year_goal.ytd_mi || 0) + (d.year_goal.today_mi || 0), 1)} of ${gmNum(d.year_goal.target_mi)} mi` : ""}`;
-  host.innerHTML = `<h2>Garmin</h2>
-    <details class="fitcard gmcard" data-fold="garmin"${foldOpen("garmin", true) ? " open" : ""}>
+  // Starts as one small line; tap to open. The line carries the three things worth a glance: sleep, today's walk, the year.
+  const bits = [sleep && sleep.latest !== null ? `sleep ${gmNum(sleep.latest)}` : "your numbers",
+    t.walk_done || t.walk_mi ? `walk ${gmNum(t.walk_mi || 0, 1)}/${gmNum(g.targets.walk_mi)}${t.walk_done ? " ✓" : ""}` : "",
+    d.year_goal ? `${gmNum((d.year_goal.ytd_mi || 0) + (d.year_goal.today_mi || 0), 1)}/${gmNum(d.year_goal.target_mi)} mi` : ""].filter(Boolean);
+  const label = `Garmin · ${bits.join(" · ")}`;
+  host.innerHTML = `<details class="fitcard gmcard" data-fold="garmin-card"${foldOpen("garmin-card", false) ? " open" : ""}>
       <summary><span><span class="chev">›</span> ${esc(label)}</span></summary>
       <div class="fitbody">${body}</div>
     </details>`;
