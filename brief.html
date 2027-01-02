@@ -3579,8 +3579,8 @@ function mkCardHTML(c) {
     : c.tag ? `<span class="mktag ${c.tone === "act" ? "act" : c.tone === "quiet" ? "quiet" : ""}">${esc(c.tag)}</span>` : "";
   return `<details class="${cls}" data-mk="${esc(c.key)}">
     <summary><span class="mksum"><span class="mkline1"><span class="chev">›</span><span class="mktitle">${esc(c.title)}</span>${tag}</span>
-      <span class="mkhead">${esc(c.headline || "")}</span></span><span class="fit-saved mkwhen">${esc(when)}</span></summary>
-    <div class="fitbody">${isR ? mkRsotcBody(c) : mkBriefBody(c)}</div></details>`;
+      <span class="mkhead">${esc(past ? `No new brief since ${shortDate(c.brief_date)}. The next one comes on a weekday morning.` : c.headline || "")}</span></span><span class="fit-saved mkwhen">${esc(when)}</span></summary>
+    <div class="fitbody">${past ? `<p class="pdnote">Old. This is the ${esc(shortDate(c.brief_date))} brief, not today's.</p>` : ""}${isR ? mkRsotcBody(c) : mkBriefBody(c)}</div></details>`;
 }
 
 // One fold holds the three cards. Folded, it names each call in a line (a MOVE shows orange); a card from an
