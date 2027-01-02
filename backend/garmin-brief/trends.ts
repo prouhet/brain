@@ -5,7 +5,7 @@
 // small practical floor for that measure. Otherwise it is "steady". Too few days -> "unknown" (not enough history yet).
 // Facts about the watch numbers only. Nothing here is medical advice.
 
-export interface Act { minutes: number | null; type?: string | null }
+export interface Act { minutes: number | null; type?: string | null; miles?: number | null }
 export interface DayRow {
   day: string; steps: number | null; distance_mi: number | null; intensity_min: number | null;
   resting_hr: number | null; avg_stress: number | null; sleep_min: number | null; sleep_score: number | null; sleep_respiration: number | null;
@@ -107,9 +107,14 @@ export function headline(reports: MetricReport[], historyDays: number) {
 }
 
 // Dave's own daily goals: a 2-mile walk and 15 minutes of exercise.
+// A walk is a WALK THE WATCH REGISTERED AS AN ACTIVITY (type walking, casual walking, speed walking), not the day's step distance:
+// his steps include the whole day on his feet, and the goal is the walk he went out and did.
 export const WALK_MI = 2, EXERCISE_MIN = 15;
 const actMinutes = (r: DayRow) => (r.activities ?? []).reduce((a, x) => a + (x.minutes ?? 0), 0);
-export const walkDone = (r: DayRow | undefined) => !!r && r.distance_mi !== null && r.distance_mi >= WALK_MI;
+export const isWalk = (a: Act) => /walk/i.test(String(a.type ?? ""));
+export const walkMiles = (r: DayRow | undefined) => (r?.activities ?? []).filter(isWalk).reduce((a, x) => a + (x.miles ?? 0), 0);
+export const walkCount = (r: DayRow | undefined) => (r?.activities ?? []).filter(isWalk).length;
+export const walkDone = (r: DayRow | undefined) => !!r && walkMiles(r) >= WALK_MI;
 export const exerciseDone = (r: DayRow | undefined) => !!r && (actMinutes(r) >= EXERCISE_MIN || (r.intensity_min ?? 0) >= EXERCISE_MIN);
 
 export function goals(rows: DayRow[], today: string) {
@@ -119,12 +124,12 @@ export function goals(rows: DayRow[], today: string) {
   const count = (list: (DayRow | undefined)[]) => ({ walk: list.filter(walkDone).length, exercise: list.filter(exerciseDone).length, of: list.filter(Boolean).length });
   return {
     targets: { walk_mi: WALK_MI, exercise_min: EXERCISE_MIN },
-    today: { distance_mi: t?.distance_mi ?? null, steps: t?.steps ?? null, intensity_min: t?.intensity_min ?? null, activity_min: t ? actMinutes(t) : null, walk_done: walkDone(t), exercise_done: exerciseDone(t) },
+    today: { walk_mi: walkMiles(t), walks: walkCount(t), distance_mi: t?.distance_mi ?? null, steps: t?.steps ?? null, intensity_min: t?.intensity_min ?? null, activity_min: t ? actMinutes(t) : null, walk_done: walkDone(t), exercise_done: exerciseDone(t) },
     last7: count(span(7)), last30: count(span(30)),
   };
 }
 
-// 2027 goal: 730 miles over the year, which is exactly 2 miles a day. Miles are the watch's step distance.
+// 2027 goal: 730 miles over the year, which is exactly 2 miles a day. Miles are the walks the watch registered as activities (not step distance).
 export const YEAR_GOAL = { year: 2027, miles: 730 };
 export function yearGoal(rows: DayRow[], today: string) {
   const y = Number(today.slice(0, 4));
@@ -133,8 +138,8 @@ export function yearGoal(rows: DayRow[], today: string) {
   const through = shift(today, -1);                                             // full days done
   const done = Math.round((Date.parse(through + "T12:00:00Z") - Date.parse(start + "T12:00:00Z")) / 86_400_000) + 1;   // 0 on Jan 1
   const inYear = rows.filter((r) => r.day >= start && r.day <= through);
-  const ytd = inYear.reduce((a, r) => a + (r.distance_mi ?? 0), 0);
-  const todayMi = rows.find((r) => r.day === today)?.distance_mi ?? 0;
+  const ytd = inYear.reduce((a, r) => a + walkMiles(r), 0);
+  const todayMi = walkMiles(rows.find((r) => r.day === today));
   const perDay = YEAR_GOAL.miles / daysInYear, expected = perDay * Math.max(0, done);
   const left = daysInYear - Math.max(0, done);                                  // today counts as a day still to walk
   return {

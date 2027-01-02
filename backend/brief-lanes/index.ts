@@ -17,6 +17,8 @@
 //   suggest { ids[] }                  → { ok, suggestions[] }  items just added that start with the name of an open project (read-only)
 //   group   { ids[], project, gate? }  → { ok, project, step, done[{id,prev}], skipped[] }   put them in that project's step (gate = a step number, or leave out for a new last step)
 //   ungroup { project, items[{id,prev}] } → { ok, undone, skipped[] }
+//   projclose { project, how } → { ok, count, done[{id,prev}], left{repeating,doreen} }   how: done (archive every open task of Dave's in the project, except repeating ones) | park (move them to Someday)
+//   projreopen { items[{id,prev}] } → { ok, undone, skipped[] }   undo a projclose
 //   cycle   { id, undo? }              → { ok, id, next }      check off (or undo) one round of a repeating task that belongs to a project, the way Classic does: sets last_completed; next = when it is due again
 //
 // A task is never copied. This function writes only these keys on a task: lane, snooze_until, sweep_kept_at, the four project keys
@@ -30,9 +32,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.47.10";
 import {
-  addDays, buildCats, buildProjects, dowOf, DROPPED_REASON, isMine, LANES, quickWins, REP_LESSON, repAsk, repTally, rowOut, setLane, sweepApply, sweepList,
+  isArchived, addDays, buildCats, buildProjects, dowOf, DROPPED_REASON, isMine, LANES, quickWins, REP_LESSON, repAsk, repTally, rowOut, setLane, sweepApply, sweepList,
   GROUP_MAX, cycleApply, groupApply, groupUndo, othersFor, planGroups, resolveStep, stepsOf, shortTitle,
-  pickWeek, sweepUndo, thankYous, todayCentral, comingUp, weekAhead, weekStart, WEEK_PICK_MAX, type Row, type SweepHow,
+  pickWeek, sweepUndo, projectClose, projectReopen, type ProjectHow, thankYous, todayCentral, comingUp, weekAhead, weekStart, WEEK_PICK_MAX, type Row, type SweepHow,
 } from "./lanes.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
@@ -261,6 +263,49 @@ async function handleUngroup(b: Record<string, unknown>) {
   return json({ ok: true, undone, skipped });
 }
 
+// ── Closing or parking a whole project from its card ──────────
+const PROJECT_CLOSE_MAX = 60;
+async function handleProjectClose(b: Record<string, unknown>) {
+  const key = String(b.project ?? "").slice(0, 80);
+  const how = String(b.how ?? "") as ProjectHow;
+  if (!key) return json({ error: "Which project?" }, 400);
+  if (how !== "done" && how !== "park") return json({ error: "Unknown choice." }, 400);
+  const rows = (await projectTasks()).filter((t) => t.metadata?.project === key);
+  if (!rows.length) return json({ error: "Can't find that project." }, 404);
+  const open = rows.filter((t) => !isArchived(t.metadata || {}));
+  const mineNow = open.filter((t) => isMine(t) && !t.metadata?.recurring);   // isMine already leaves out Doreen's and waiting-on-Dave tasks
+  const left = { repeating: open.filter((t) => t.metadata?.recurring && t.metadata?.assignee !== "doreen").length, doreen: open.filter((t) => t.metadata?.assignee === "doreen").length };
+  if (!mineNow.length) return json({ error: left.repeating ? "Only repeating tasks are left in that project. Check them off each round." : "Nothing of yours is open in that project." }, 400);
+  if (mineNow.length > PROJECT_CLOSE_MAX) return json({ error: `That project has ${mineNow.length} open tasks. Close it in smaller pieces.` }, 400);
+  const now = new Date().toISOString();
+  const done: Array<{ id: string; prev: Record<string, unknown> }> = []; const skipped: Array<{ id: string; why: string }> = [];
+  for (const t of mineNow) {
+    const r = projectClose(t.metadata || {}, how, now);
+    if (!r.ok) { skipped.push({ id: t.id, why: r.error }); continue; }
+    const { error } = await db.from("thoughts").update({ metadata: r.meta }).eq("id", t.id);
+    if (error) { skipped.push({ id: t.id, why: error.message }); continue; }
+    done.push({ id: t.id, prev: r.prev });
+  }
+  if (!done.length) return json({ error: skipped[0]?.why || "Nothing changed." }, 500);
+  return json({ ok: true, project: key, how, count: done.length, done, skipped, left });
+}
+async function handleProjectReopen(b: Record<string, unknown>) {
+  const items = Array.isArray(b.items) ? b.items.slice(0, PROJECT_CLOSE_MAX) as Array<{ id?: unknown; prev?: unknown }> : [];
+  if (!items.length) return json({ error: "Nothing to undo." }, 400);
+  let undone = 0; const skipped: Array<{ id: string; why: string }> = [];
+  for (const it of items) {
+    const t = await load(it?.id);
+    if (!t) { skipped.push({ id: String(it?.id ?? ""), why: "Can't find that task." }); continue; }
+    const r = projectReopen(t.metadata || {}, it.prev);
+    if (!r.ok) { skipped.push({ id: t.id, why: r.error }); continue; }
+    const { error } = await db.from("thoughts").update({ metadata: r.meta }).eq("id", t.id);
+    if (error) { skipped.push({ id: t.id, why: error.message }); continue; }
+    undone++;
+  }
+  if (!undone) return json({ error: skipped[0]?.why || "Nothing to undo." }, 400);
+  return json({ ok: true, undone, skipped });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const key = new URL(req.url).searchParams.get("key") || "";
@@ -279,6 +324,8 @@ Deno.serve(async (req) => {
       case "suggest": return await handleSuggest(b);
       case "group": return await handleGroup(b);
       case "ungroup": return await handleUngroup(b);
+      case "projclose": return await handleProjectClose(b);
+      case "projreopen": return await handleProjectReopen(b);
       case "cycle": return await handleCycle(b);
       default: return json({ error: "Unknown action." }, 400);
     }

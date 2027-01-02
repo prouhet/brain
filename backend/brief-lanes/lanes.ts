@@ -6,7 +6,7 @@
 // The only keys this feature ever writes are: lane, snooze_until, sweep_kept_at (and archived, for Drop in the sweep).
 // ============================================================
 import { clip, daysBetween, isArchived, isDavesTask, stripPrefix, todayCentral, type Meta, type Thought } from "./focus.ts";
-export { clip, daysBetween, isDavesTask, stripPrefix, todayCentral };
+export { clip, daysBetween, isArchived, isDavesTask, stripPrefix, todayCentral };
 export type { Meta, Thought };
 export type Row = Thought & { updated_at?: string };
 
@@ -203,7 +203,7 @@ export function buildProjects(rows: Row[], today: string): ProjectOut[] {
   };
   const out: ProjectOut[] = [];
   for (const [key, list] of by) {
-    const open = list.filter((t) => !isArchived(t.metadata || {}) && !waitingOnDave(t.metadata || {}) && !notDue(t));
+    const open = list.filter((t) => !isArchived(t.metadata || {}) && !waitingOnDave(t.metadata || {}) && !notDue(t) && t.metadata?.lane !== "someday");   // a parked task (Someday) no longer holds its project card open
     if (!open.length) continue;      // finished projects drop off (a repeating task checked off for this round counts as finished until it comes round again)
     const gm = new Map<number, Gate>();
     for (const t of list) {
@@ -314,10 +314,10 @@ export function sweepApply(m: Meta, how: SweepHow, today: string, now: string, d
   else return { ok: false, error: "Unknown choice." };
   return { ok: true, meta: out, prev };
 }
-export function sweepUndo(m: Meta, prevRaw: unknown): { ok: true; meta: Meta } | { ok: false; error: string } {
+export function sweepUndo(m: Meta, prevRaw: unknown, reason: string = DROPPED_REASON): { ok: true; meta: Meta } | { ok: false; error: string } {
   if (!prevRaw || typeof prevRaw !== "object") return { ok: false, error: "Nothing to undo." };
   // A drop can only be taken back if this feature made it.
-  if (isArchived(m) && m.archived_reason !== DROPPED_REASON) return { ok: false, error: "That one was closed somewhere else, so it stays closed." };
+  if (isArchived(m) && m.archived_reason !== reason) return { ok: false, error: "That one was closed somewhere else, so it stays closed." };
   const p = prevRaw as Record<string, unknown>;
   const out: Meta = { ...m };
   for (const k of SWEEP_TOUCH) {
@@ -330,6 +330,25 @@ export function sweepUndo(m: Meta, prevRaw: unknown): { ok: true; meta: Meta } |
     out[k] = v;
   }
   return { ok: true, meta: out };
+}
+
+// "Done" or "Park" on a whole project card: every open task of Dave's in that project, except repeating ones (a monthly newsletter
+// must keep coming round) and Doreen's. Done archives (never deletes); Park moves to Someday. Both can be undone.
+export const PROJECT_CLOSED_REASON = "project closed on the daily brief";
+export type ProjectHow = "done" | "park";
+export function projectClose(m: Meta, how: ProjectHow, now: string): { ok: true; meta: Meta; prev: Record<string, unknown> } | { ok: false; error: string } {
+  if (isArchived(m)) return { ok: false, error: "That one is already finished." };
+  if (m.recurring) return { ok: false, error: "A repeating task is checked off each round." };
+  const prev: Record<string, unknown> = {};
+  for (const k of SWEEP_TOUCH) prev[k] = k in m ? m[k] : null;
+  const out: Meta = { ...m };
+  if (how === "done") { out.archived = true; out.archived_at = now; out.archived_reason = PROJECT_CLOSED_REASON; out.completed_via = PROJECT_CLOSED_REASON; }
+  else if (how === "park") out.lane = "someday";
+  else return { ok: false, error: "Unknown choice." };
+  return { ok: true, meta: out, prev };
+}
+export function projectReopen(m: Meta, prevRaw: unknown): { ok: true; meta: Meta } | { ok: false; error: string } {
+  return sweepUndo(m, prevRaw, PROJECT_CLOSED_REASON);
 }
 
 export function setLane(m: Meta, lane: string): { ok: true; meta: Meta } | { ok: false; error: string } {

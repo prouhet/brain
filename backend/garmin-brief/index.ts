@@ -1,7 +1,7 @@
 // ============================================================
 // STUDIO STRONG BRAIN: Brief "Garmin" v1 (Jan 1, 2027)
 // ============================================================
-// Feeds the Garmin card on Dave's morning-brief page (reelcall.app/brief.html): today against his goals (a 2-mile walk and
+// Feeds the Garmin card on Dave's morning-brief page (reelcall.app/brief.html): today against his goals (a 2-mile walk, counted from the walks the watch registered as activities, not steps, and
 // 15 minutes of exercise), and "am I getting better?" as yesterday / past week / past month / past 12 months side by side
 // for the measures he asked for (sleep score, resting heart rate, stress, respiration, steps) plus three more behind a fold,
 // and his 2027 goal: 730 miles in the year (2 miles a day), with pace and projection, with a better / steady / slipped verdict.

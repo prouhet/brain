@@ -623,6 +623,9 @@
   @media (min-width:560px) { .cmswbtns { grid-template-columns:repeat(4,auto); justify-content:start; } }
   .cmswbtns .btn { min-height:40px; padding:0 14px; }
   .cmswdone { font-size:14px; color:var(--dim); margin-top:6px; }
+  .cmclosed { padding-top:12px; padding-bottom:12px; }
+  .cmclosed .cmptitle { text-decoration:line-through; opacity:.7; }
+  .cmconfirm { font-size:14.5px; margin:10px 0 0; }
   .cmpick { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
   .cmnote { font-size:13px; color:var(--faint); margin-top:8px; }
   .cmclassicbtn { width:100%; margin:18px 0 8px; }
@@ -2535,7 +2538,7 @@ const cmSaveView = (v) => { try { localStorage.setItem(CM_VIEW_STORE, v); } catc
 const CM = {
   view: (() => { const q = params.get("view"); if (q === "calm" || q === "classic") { cmSaveView(q); return q; } return cmGetView(); })(),
   started: false, loaded: false, err: "", d: null, run: 0, at: 0, busy: {}, dirty: false,
-  sunday: null, open: {}, showAll: {}, q: "", done: {}, swept: {}, more: false, skipOpen: false, classic: false, idx: new Map(),
+  sunday: null, open: {}, showAll: {}, q: "", done: {}, swept: {}, closed: {}, ask: null, more: false, skipOpen: false, classic: false, idx: new Map(),
 };
 const CM_HOSTS = ["#cm-top", "#cm-every", "#cm-sunday", "#cm-projects", "#cm-quick", "#cm-thanks", "#cm-coming", "#cm-ahead", "#cm-items", "#cm-classic"];
 const cmOn = () => !!KEY && !!TODAY && DATE === TODAY;
@@ -2671,8 +2674,14 @@ function projCardHTML(p, skipped) {
   const doLabel = !avail.length ? "All on your day" : onDayHere.length ? "Add another to my day" : "Add to my day";
   const acts = skipped
     ? `<div class="cmacts"><button type="button" class="btn quiet" data-cmact="unskip">Bring back</button></div>`
-    : `<div class="cmacts">${plain.length ? `<button type="button" class="btn" data-cmact="projdo"${avail.length ? "" : " disabled"}>${doLabel}</button>` : ""}
-        <button type="button" class="btn quiet" data-cmact="skip">Not today</button></div>`;
+    : CM.ask && CM.ask.key === p.key
+      ? `<p class="cmconfirm" role="alert">${CM.ask.how === "done" ? "Close everything left in this project?" : "Move everything left in this project to Someday?"} Up to ${p.open} ${p.open === 1 ? "task" : "tasks"}. Repeating ones are not touched. You can undo it.</p>
+         <div class="cmacts"><button type="button" class="btn" data-cmact="projgo">${CM.ask.how === "done" ? "Yes, it's done" : "Yes, park it"}</button>
+         <button type="button" class="btn quiet" data-cmact="projcancel">Cancel</button></div>`
+      : `<div class="cmacts">${plain.length ? `<button type="button" class="btn" data-cmact="projdo"${avail.length ? "" : " disabled"}>${doLabel}</button>` : ""}
+        <button type="button" class="btn quiet" data-cmact="skip">Not today</button>
+        ${plain.length ? `<button type="button" class="btn quiet" data-cmact="projask-done" aria-label="${esc(p.name)}: it's done">It's done</button>
+        <button type="button" class="btn quiet" data-cmact="projask-park" aria-label="${esc(p.name)}: park it in Someday">Park it</button>` : ""}</div>`;
   return `<div class="fitcard cmproj" data-cmp="${key}">
     <div class="cmphead"><div><div class="cmptitle">${esc(p.name)}</div>${p.now ? `<div class="cmpnow"><b>Now:</b> ${esc(p.now.name || "Step " + p.now.n)}</div>` : ""}</div>${dueChip(p)}</div>
     ${p.then ? `<div class="cmthen">Then: ${esc(p.then)}</div>` : ""}
@@ -2681,6 +2690,13 @@ function projCardHTML(p, skipped) {
       ${projStepsHTML(p)}</details>
     ${acts}</div>`;
 }
+// A project closed or parked from its card stays here as one line, with Undo, until the page is reloaded.
+function projClosedHTML() {
+  return Object.keys(CM.closed).map((k) => { const c = CM.closed[k];
+    return `<div class="fitcard cmproj cmclosed" data-cmp="${esc(k)}"><div class="cmptitle">${esc(c.name)}</div>
+      <div class="cmswdone" role="status">${esc(c.label)} <button type="button" class="fclink" data-cmact="projundo" aria-label="Undo: ${esc(c.name)}">Undo</button></div></div>`;
+  }).join("");
+}
 function projectsHTML(d) {
   const skipped = new Set(d.skipped || []);
   let list = d.projects.filter((p) => !skipped.has(p.key));
@@ -2688,8 +2704,9 @@ function projectsHTML(d) {
   const picked = list.filter((p) => p.picked), rest = list.filter((p) => !p.picked);
   const main = picked.length ? picked : list, more = picked.length ? rest : [];
   let html = `<h2>Pick your next move</h2>`;
-  if (!d.projects.length) return html + `<div class="fitcard">${cmNone("No projects yet. When related tasks are grouped as a project, it shows here with its steps. Ask Claude to group a set of tasks.")}</div>`;
-  html += `<p class="cmhint">One project at a time, one step at a time. Pick what fits today.</p>`;
+  const stubs = projClosedHTML();
+  if (!d.projects.length && !stubs) return html + `<div class="fitcard">${cmNone("No projects yet. When related tasks are grouped as a project, it shows here with its steps. Ask Claude to group a set of tasks.")}</div>`;
+  html += `<p class="cmhint">One project at a time, one step at a time. Pick what fits today.</p>` + stubs;
   html += main.length ? main.map((p) => projCardHTML(p, false)).join("") : `<div class="fitcard">${cmNone("Nothing left for today. Skipped ones come back tomorrow.")}</div>`;
   if (more.length) html += `<details class="fitcard cmcat" data-cmopen="more"${CM.open.more ? " open" : ""}><summary><span><span class="chev">›</span> More projects</span><span class="foldmeta">${more.length}</span></summary>${more.map((p) => projCardHTML(p, false)).join("")}</details>`;
   if (skippedList.length) html += `<details class="fitcard cmcat" data-cmopen="skipped"${CM.open.skipped ? " open" : ""}><summary><span><span class="chev">›</span> Skipped for today · back tomorrow</span><span class="foldmeta">${skippedList.length}</span></summary>${skippedList.map((p) => projCardHTML(p, true)).join("")}</details>`;
@@ -2891,6 +2908,28 @@ async function cmSkip(key, undo) {
   const p = CM.d.projects.find((x) => x.key === key);
   toast(undo ? `Back on the list: ${p ? p.name : "project"}` : `Skipped for today: ${p ? p.name : "project"}`);
 }
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+async function cmProjClose(key, how) {
+  if (CM.busy["pc" + key]) return; CM.busy["pc" + key] = true;
+  const p = CM.d.projects.find((x) => x.key === key);
+  const r = await cmApi({ action: "projclose", project: key, how });
+  delete CM.busy["pc" + key]; CM.ask = null;
+  if (!r.ok) { toast((r.data && r.data.error) || "Couldn't save. Try again."); cmRender(); return; }
+  const n = r.data.count, left = r.data.left || {};
+  const notes = [left.repeating ? `${plural(left.repeating, "repeating task")} left as ${left.repeating === 1 ? "it was" : "they were"}` : "", left.doreen ? `${left.doreen} for Doreen left alone` : ""].filter(Boolean);
+  CM.closed[key] = { name: p ? p.name : "Project", items: r.data.done,
+    label: (how === "done" ? `Done. ${plural(n, "task")} closed.` : `Parked in Someday. ${plural(n, "task")} moved.`) + (notes.length ? ` ${notes.join("; ")}.` : "") };
+  CM.d.projects = CM.d.projects.filter((x) => x.key !== key);
+  if (CM.d.week && Array.isArray(CM.d.week.pick)) CM.d.week.pick = CM.d.week.pick.filter((k) => k !== key);
+  cmRender(); cmRefreshSoon(1200);
+}
+async function cmProjReopen(key) {
+  const c = CM.closed[key]; if (!c || CM.busy["pc" + key]) return; CM.busy["pc" + key] = true;
+  const r = await cmApi({ action: "projreopen", items: c.items });
+  delete CM.busy["pc" + key];
+  if (!r.ok) { toast((r.data && r.data.error) || "Couldn't undo. Try again."); return; }
+  delete CM.closed[key]; toast(`Back on the list: ${c.name}`); await cmRefresh();
+}
 async function cmRep(result) {
   const cur = CM.d.rep.result;
   const r = await cmApi({ action: "rep", result: cur === result ? "clear" : result });
@@ -2939,6 +2978,10 @@ async function cmClick(e) {
   if (act === "showall") { CM.showAll[b.dataset.cmcat] = true; cmRender(); return; }
   const proj = e.target.closest("[data-cmp]"); const pkey = proj && proj.dataset.cmp;
   if (act === "projdo") { await cmProjDo(pkey); return; }
+  if (act === "projask-done" || act === "projask-park") { CM.ask = { key: pkey, how: act.slice(8) }; cmRender(); return; }
+  if (act === "projcancel") { CM.ask = null; cmRender(); return; }
+  if (act === "projgo") { if (CM.ask && CM.ask.key === pkey) await cmProjClose(pkey, CM.ask.how); return; }
+  if (act === "projundo") { await cmProjReopen(pkey); return; }
   if (act === "skip") { await cmSkip(pkey, false); return; }
   if (act === "unskip") { await cmSkip(pkey, true); return; }
   if (!id) return;
@@ -3640,8 +3683,8 @@ function gmYearHTML(y) {
       (y.projected_mi !== null ? ` At this pace: about ${gmNum(y.projected_mi)} mi by Dec 31.` : "") +
       (y.need_per_day_mi !== null ? ` Needed from here: ${gmNum(y.need_per_day_mi, 1)} mi a day.` : "");
   }
-  return `<div class="gmsub2">${y.year} miles</div>
-    <div class="gmyear"><b>${gmNum(total, 1)}</b> of ${gmNum(y.target_mi)} miles${y.today_mi ? ` <span class="gmsmall">(includes ${gmNum(y.today_mi, 1)} today so far)</span>` : ""}</div>
+  return `<div class="gmsub2">${y.year} walking miles</div>
+    <div class="gmyear"><b>${gmNum(total, 1)}</b> of ${gmNum(y.target_mi)} miles${y.today_mi ? ` <span class="gmsmall">(includes ${gmNum(y.today_mi, 1)} from today's walks)</span>` : ""}</div>
     <div class="gmbar" role="img" aria-label="${gmNum(total, 1)} of ${gmNum(y.target_mi)} miles"><i style="width:${pct.toFixed(1)}%"></i><b style="left:${paceAt.toFixed(1)}%"></b></div>
     <div class="gmsmall">${esc(line)}</div>`;
 }
@@ -3665,7 +3708,7 @@ function renderGarmin() {
   const g = d.goals || { today: {}, targets: {}, last7: {} }, t = g.today || {};
   const exMin = Math.max(t.activity_min || 0, t.intensity_min || 0);
   const goals = `<div class="gmgoals">
-      <span class="gmchip${t.walk_done ? " done" : ""}">${t.walk_done ? "✓ " : ""}Walk ${gmNum(t.distance_mi, 1)} / ${gmNum(g.targets.walk_mi)} mi</span>
+      <span class="gmchip${t.walk_done ? " done" : ""}">${t.walk_done ? "✓ " : ""}Walk ${gmNum(t.walk_mi || 0, 1)} / ${gmNum(g.targets.walk_mi)} mi${t.walks ? ` · ${t.walks} ${t.walks === 1 ? "walk" : "walks"}` : ""}</span>
       <span class="gmchip${t.exercise_done ? " done" : ""}">${t.exercise_done ? "✓ " : ""}Exercise ${gmNum(exMin)} / ${gmNum(g.targets.exercise_min)} min</span></div>
     <div class="gmsmall">Last 7 days: walk goal met ${g.last7.walk ?? "–"} of ${g.last7.of ?? "–"} days, exercise goal ${g.last7.exercise ?? "–"} of ${g.last7.of ?? "–"}.</div>`;
   const yrDays = (d.metrics[0] && d.metrics[0].days && d.metrics[0].days.year) || 0;
