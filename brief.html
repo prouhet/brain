@@ -532,8 +532,32 @@
   .cmseg.wide { margin:14px 0 4px; }
   .cmseg.wide button { flex:1; }
   .cmhint { font-size:14px; color:var(--dim); margin:-2px 0 10px; }
+  /* Garmin card: last night / 7 days / 30 days / 12 months side by side, goals and the 2027 miles line */
+  .gmgoals { display:flex; flex-wrap:wrap; gap:8px; margin:2px 0 6px; }
+  .gmchip { font-size:13.5px; padding:6px 12px; border-radius:999px; border:1px solid var(--line2); color:var(--dim); background:var(--surface2); }
+  .gmchip.done { color:var(--done); border-color:var(--done); }
+  .gmsmall { font-size:12.5px; color:var(--dim); margin:4px 0; line-height:1.45; }
+  .gmsub2 { font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--faint); margin:14px 0 4px; }
+  .gmyear { margin:10px 0 2px; }
+  .gmbar { position:relative; height:10px; border-radius:999px; background:var(--surface2); border:1px solid var(--line2); overflow:visible; margin:6px 0 6px; }
+  .gmbar i { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:var(--teal); min-width:2px; }
+  .gmbar b { position:absolute; top:-4px; bottom:-4px; width:2px; background:var(--text); opacity:.55; }
+  .gmtable { margin-top:4px; }
+  .gmrow { display:grid; grid-template-columns:minmax(92px,1.5fr) repeat(4,minmax(0,1fr)); gap:4px; align-items:baseline; padding:7px 0; border-top:1px solid var(--line); font-size:14px; }
+  .gmrow.gmhead { border-top:0; padding:0 0 3px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); }
+  .gmname { line-height:1.25; }
+  .gmunit { display:block; font-size:11px; color:var(--faint); }
+  .gmc { text-align:right; font-variant-numeric:tabular-nums; color:var(--text); white-space:nowrap; }
+  .gmc.gm-good { color:var(--done); font-weight:600; }
+  .gmc.gm-bad { color:var(--warn); font-weight:600; }
+  .gmc .gmsub { display:block; font-size:10.5px; color:var(--faint); font-weight:400; }
+  .gmmk { font-size:10px; margin-right:3px; opacity:.85; }
+  .gmmore { margin-top:8px; }
+  .gmmore > summary { cursor:pointer; font-size:13px; color:var(--teal); list-style:none; padding:4px 0; }
+  .gmmore > summary::-webkit-details-marker { display:none; }
+  @media (max-width:400px) { .gmrow { font-size:13px; } .gmunit { display:none; } }
   body.calm .wrap { display:flex; flex-direction:column; }
-  body.calm #viewbar { order:5; } body.calm #yourday { order:10; } body.calm #cm-top { order:11; }
+  body.calm #viewbar { order:5; } body.calm #yourday { order:10; } body.calm #cm-top { order:11; } body.calm #garmin { order:12; }
   body.calm #cm-every { order:20; } body.calm #fitness { order:21; } body.calm #videos { order:22; }
   body.calm #cm-sunday { order:25; }
   body.calm #cm-projects { order:30; } body.calm #cm-quick { order:31; } body.calm #cm-thanks { order:32; }
@@ -627,6 +651,7 @@
   <p class="progress" id="progress"></p>
   <div id="viewbar" hidden></div>
   <div id="yourday"></div>
+  <div id="garmin"></div>
   <h2 id="asktitle">Ask your Brain</h2>
   <details class="ask" id="ask">
     <summary><span><span class="chev">›</span> Type a question</span></summary>
@@ -896,6 +921,7 @@ async function load() {
   focusGate();
   cmGate();
   marketsGate();
+  garminGate();
   if (!ok) {
     brief = null; $("#headline").textContent = ""; $("#progress").textContent = "";
     $("#main").innerHTML = `<div class="empty"><p>No brief for ${esc(longDate(DATE))}.</p><p>${DATE === TODAY ? "It's built at 5:30 each morning. Anything you add below still lands in your priorities." : "Briefs only exist for days the email went out."}</p></div>`;
@@ -3534,6 +3560,140 @@ $("#markets").addEventListener("click", (e) => {
 // Coming back to the tab after a while picks up the latest brief and any new RSOTC changes.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && M.started && M.show && Date.now() - M.at > MK_REFRESH_MS) mkRefresh();
+});
+
+// ── Garmin ───────────────────────────────────────────────────
+// Your own watch numbers, up front: today against your goals (a 2-mile walk, 15 minutes of exercise), your 2027 miles
+// (730 = 2 a day), and "am I getting better?" as last night / 7 days / 30 days / 12 months side by side. The maths lives in the
+// garmin-brief function, which reads only your rows. Green or orange means a change bigger than your normal day-to-day swing;
+// anything smaller reads as steady. Watch numbers only, not medical advice.
+const GM_FN = FN.replace(/morning-brief$/, "garmin-brief");
+const GM_REFRESH_MS = 10 * 60 * 1000;
+const GM = { started: false, show: false, loaded: false, err: "", data: null, run: 0, at: 0 };
+
+async function gmApi() {
+  try {
+    const res = await fetch(`${GM_FN}?key=${encodeURIComponent(KEY)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "get" })
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok && data.ok !== false, status: res.status, data };
+  } catch (e) { return { ok: false, status: 0, data: { error: "Couldn't reach the Brain. Check your connection and try again." } }; }
+}
+function garminGate() {
+  if (!KEY) return;
+  GM.show = !!TODAY && DATE === TODAY;
+  if (!GM.started) { GM.started = true; gmRefresh(); return; }
+  renderGarmin();
+}
+async function gmRefresh() {
+  const run = ++GM.run;
+  const r = await gmApi();
+  if (run !== GM.run) return;
+  GM.at = Date.now();
+  if (r.ok) { GM.data = r.data; GM.err = ""; }
+  else if (r.status !== 401) GM.err = (r.data && r.data.error) || "Couldn't load your Garmin numbers.";
+  GM.loaded = true;
+  renderGarmin();
+}
+
+const gmNum = (v, d = 0) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? "–" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const gmVal = (m, v) => {
+  if (v === null || v === undefined) return "–";
+  if (m.key === "sleep_min") { const t = Math.round(v); return `${Math.floor(t / 60)}h ${String(t % 60).padStart(2, "0")}m`; }
+  return gmNum(v, m.digits);
+};
+// ▲ / ▼ show the direction the number moved; the colour says whether that is good or bad for this measure.
+function gmMark(c) {
+  if (!c || c.diff === null || !["better", "worse", "up", "down"].includes(c.verdict)) return "";
+  return `<span class="gmmk" aria-hidden="true">${c.diff > 0 ? "▲" : "▼"}</span>`;
+}
+const gmTone = (c) => (c && c.verdict === "better" ? " gm-good" : c && c.verdict === "worse" ? " gm-bad" : "");
+const gmWord = (c, m) => {
+  if (!c || c.verdict === "unknown") return "not enough days yet";
+  if (c.verdict === "steady") return "steady";
+  const more = c.diff > 0 ? "higher" : "lower";
+  return c.verdict === "better" ? `better (${more})` : c.verdict === "worse" ? `slipped (${more})` : more;
+};
+function gmRow(m) {
+  const wk = m.week_vs_month, mo = m.month_vs_year;
+  return `<div class="gmrow">
+    <div class="gmname">${esc(m.label)}${m.unit ? `<span class="gmunit">${esc(m.unit)}</span>` : ""}</div>
+    <div class="gmc"><b>${gmVal(m, m.latest)}</b><span class="gmsub">${esc(String(m.latest_label || "").toLowerCase())}</span></div>
+    <div class="gmc${gmTone(wk)}" title="7 days vs the rest of the month: ${esc(gmWord(wk, m))}">${gmMark(wk)}${gmVal(m, m.week)}</div>
+    <div class="gmc${gmTone(mo)}" title="30 days vs the rest of the year: ${esc(gmWord(mo, m))}">${gmMark(mo)}${gmVal(m, m.month)}</div>
+    <div class="gmc">${gmVal(m, m.year)}</div>
+  </div>`;
+}
+const GM_HEAD = `<div class="gmrow gmhead"><div></div><div class="gmc">Latest</div><div class="gmc">7 days</div><div class="gmc">30 days</div><div class="gmc">1 year</div></div>`;
+
+function gmYearHTML(y) {
+  if (!y) return "";
+  const total = (y.ytd_mi || 0) + (y.today_mi || 0);
+  const pct = Math.max(0, Math.min(100, (total / y.target_mi) * 100));
+  const paceAt = Math.max(0, Math.min(100, ((y.expected_mi || 0) / y.target_mi) * 100));
+  let line;
+  if (!y.days_done) line = `Day 1. The pace line is ${gmNum(y.per_day_mi, 1)} miles a day (${gmNum(y.target_mi)} ÷ ${gmNum(y.days_in_year)}).`;
+  else {
+    const ahead = y.ahead_mi >= 0;
+    line = `Through yesterday: ${gmNum(y.ytd_mi, 1)} mi, ${ahead ? "ahead of" : "behind"} the pace line by ${gmNum(Math.abs(y.ahead_mi), 1)} mi.` +
+      (y.projected_mi !== null ? ` At this pace: about ${gmNum(y.projected_mi)} mi by Dec 31.` : "") +
+      (y.need_per_day_mi !== null ? ` Needed from here: ${gmNum(y.need_per_day_mi, 1)} mi a day.` : "");
+  }
+  return `<div class="gmsub2">${y.year} miles</div>
+    <div class="gmyear"><b>${gmNum(total, 1)}</b> of ${gmNum(y.target_mi)} miles${y.today_mi ? ` <span class="gmsmall">(includes ${gmNum(y.today_mi, 1)} today so far)</span>` : ""}</div>
+    <div class="gmbar" role="img" aria-label="${gmNum(total, 1)} of ${gmNum(y.target_mi)} miles"><i style="width:${pct.toFixed(1)}%"></i><b style="left:${paceAt.toFixed(1)}%"></b></div>
+    <div class="gmsmall">${esc(line)}</div>`;
+}
+function gmSleepHTML(m) {
+  const b = m && m.bands; if (!b) return "";
+  const pc = (x) => `${Math.round(x * 100)}%`;
+  return `<div class="gmsub2">Sleep score, last ${b.nights} nights</div>
+    <div class="gmsmall">${b.good} good (80+), ${b.fair} fair (60–79), ${b.poor} poor (under 60). Lowest ${gmNum(b.lowest)}, highest ${gmNum(b.highest)}.` +
+    (b.year ? ` Over the past year: ${pc(b.year.good)} of nights good, ${pc(b.year.poor)} poor.` : "") + `</div>`;
+}
+
+function renderGarmin() {
+  const host = $("#garmin"); if (!host) return;
+  if (!GM.show || !GM.loaded) { host.innerHTML = ""; return; }
+  if (GM.err && !GM.data) {
+    host.innerHTML = `<h2>Garmin</h2><div class="fitcard"><div class="vempty">${esc(GM.err)} <button class="btn quiet" data-gmact="retry" type="button">Try again</button></div></div>`;
+    return;
+  }
+  const d = GM.data; if (!d || !d.metrics) { host.innerHTML = ""; return; }
+  const main = d.metrics.filter((m) => m.main), more = d.metrics.filter((m) => !m.main);
+  const g = d.goals || { today: {}, targets: {}, last7: {} }, t = g.today || {};
+  const exMin = Math.max(t.activity_min || 0, t.intensity_min || 0);
+  const goals = `<div class="gmgoals">
+      <span class="gmchip${t.walk_done ? " done" : ""}">${t.walk_done ? "✓ " : ""}Walk ${gmNum(t.distance_mi, 1)} / ${gmNum(g.targets.walk_mi)} mi</span>
+      <span class="gmchip${t.exercise_done ? " done" : ""}">${t.exercise_done ? "✓ " : ""}Exercise ${gmNum(exMin)} / ${gmNum(g.targets.exercise_min)} min</span></div>
+    <div class="gmsmall">Last 7 days: walk goal met ${g.last7.walk ?? "–"} of ${g.last7.of ?? "–"} days, exercise goal ${g.last7.exercise ?? "–"} of ${g.last7.of ?? "–"}.</div>`;
+  const yrDays = (d.metrics[0] && d.metrics[0].days && d.metrics[0].days.year) || 0;
+  const hist = d.history || {};
+  const foot = `<div class="gmsmall" style="margin-top:10px">Week, month and year averages run through yesterday${yrDays && yrDays < 360 ? ` (the 1-year figure covers ${yrDays} days so far${hist.loading ? "; older days are still loading" : ""})` : ""}. ` +
+    `Green or orange means a change bigger than your normal day-to-day swing; ▲ ▼ show which way it moved. Respiration has no good or bad direction, so it is never colored. ` +
+    `${d.last_synced ? `Watch last synced ${esc(d.last_synced)}. ` : ""}Watch numbers only, not medical advice.</div>`;
+  const body = `${goals}
+    ${gmYearHTML(d.year_goal)}
+    <div class="gmsub2">Am I getting better?</div>
+    <div class="gmsmall">${esc((d.headline && d.headline.text) || "")}</div>
+    <div class="gmtable">${GM_HEAD}${main.map(gmRow).join("")}</div>
+    ${gmSleepHTML(d.metrics.find((m) => m.key === "sleep_score"))}
+    ${more.length ? `<details class="gmmore" data-fold="garmin-more"${foldOpen("garmin-more", false) ? " open" : ""}><summary>More measures (${more.length})</summary><div class="gmtable">${GM_HEAD}${more.map(gmRow).join("")}</div></details>` : ""}
+    ${foot}`;
+  const sleep = d.metrics.find((m) => m.key === "sleep_score");
+  const label = `Garmin · ${sleep && sleep.latest !== null ? `${sleep.latest_label.toLowerCase()} sleep score ${gmNum(sleep.latest)}` : "your numbers"}${d.year_goal ? ` · ${gmNum((d.year_goal.ytd_mi || 0) + (d.year_goal.today_mi || 0), 1)} of ${gmNum(d.year_goal.target_mi)} mi` : ""}`;
+  host.innerHTML = `<h2>Garmin</h2>
+    <details class="fitcard gmcard" data-fold="garmin"${foldOpen("garmin", true) ? " open" : ""}>
+      <summary><span><span class="chev">›</span> ${esc(label)}</span></summary>
+      <div class="fitbody">${body}</div>
+    </details>`;
+}
+$("#garmin").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-gmact]"); if (b && b.dataset.gmact === "retry") { GM.loaded = false; gmRefresh(); }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && GM.started && GM.show && Date.now() - GM.at > GM_REFRESH_MS) gmRefresh();
 });
 
 // ── The key box ──────────────────────────────────────────────
